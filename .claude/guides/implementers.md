@@ -1,31 +1,56 @@
-# 実装役（Codex・Gemini）との分担
+# 体制と分担（Neon・Claude Haiku・GPT6.2 Sol）
 
-CLAUDE.md から移した。実装役の割り当て、`/codex-prompt`、PR を作るときに読む。
+CLAUDE.md の「体制と分担」から詳細を移した。実装役の割り当て、`/codex-prompt`、PR を作るときに読む。
+旧体制（Opus 5.5 統括・Codex 実装・Gemini 補助）から移行した。旧体制のスクリプトは予備として残す。
 
-実装役は CLAUDE.md の「守ること」と「コードとコメントの書き方」を読む（`run-codex-exec.sh` は `project_doc_fallback_filenames` で、`run-agy-exec.sh` はプロンプトの前に付ける `agy-preamble.md` で読ませる）。
+実装役は CLAUDE.md の「守ること」と「コードとコメントの書き方」を読む（Claude Haiku は作業フォルダの CLAUDE.md を Claude Code が読む。`run-codex-exec.sh` と `run-codex-review.sh` は `project_doc_fallback_filenames` で CLAUDE.md を読ませる）。
 
-- **役割**: Claude Code（Opus 5.5）が統括する。設計、モックアップ、実装役へのプロンプト、実装役の割り当て、レビュー、品質の確認、コミット、リリースを受け持つ。通常の実装は Codex（Codex CLI、`gpt-6.1-sol`）が行う。Gemini（Antigravity CLI の `agy`、`gemini-3.8-flash-high`）は、単純な変更・文字列の変更・文書・機械的な小さい作業だけを受け持つ。どちらも、渡されたプロンプトの範囲だけを変える
-- **実装役の選び方**: 作業ごとに Opus が決める。決めた実装役とモデル、選んだ理由を PR の説明に 1 行で書く。目安:
-  - まず、使えるかを見る（利用制限、直前の失敗）。使えないほうには割り当てない
-  - Codex: 既定。通常の実装はすべて Codex（機能の追加、設計に関わる変更、項目が多い作業、Platform・App の Win32 の相互運用、描画・性能の作業、長くかかる作業）。サンドボックスの中で `dotnet build` まで確かめた実績が多い
-  - Gemini 3.8 Flash（`gemini-3.8-flash-high`）: 単純な変更・文字列（文言、ラベル、リソース）の変更・名前の変更・文書・テストの追加などの、機械的な小さい作業だけ。判断や設計を要する作業、複数の層にまたがる作業、描画・性能の作業は割り当てない。agy はシェルで `dotnet build` しか実行できない
-  - Gemini 4 Argon（`gemini-4-argon-high`）は使わない（利用枠を使い切り、実装では途中で止まったため）。ユーザーが指示したときだけ使う
-  - 前の作業の結果（ビルドの失敗、レビューでマージを止めた指摘の数、かかった時間）を見て、次の割り当てを変えてよい（Gemini を通常の実装に広げるのは、ユーザーが認めたときだけ）
-- **人の手を介さない**: Codex には Codex CLI（`codex exec`）で、承認を求めない設定（`approval_policy="never"`、サンドボックスは `workspace-write`）で渡す。Gemini には `agy -p` で、`--mode accept-edits`（ファイルの編集だけを自動で許可）と `--sandbox` で渡す。agy のコマンドの許可は、`~/.gemini/antigravity-cli/settings.json` の `permissions.allow` の `command(regex:dotnet build .*)` だけ（`command(dotnet build)` の形は Windows では効かなかった）。許可の外のコマンドを出すと、agy はその時点で何も返さずに終わるので、`agy-preamble.md` でシェルのコマンドを `dotnet build` だけに限らせる。許可を広げない。`--dangerously-skip-permissions` は使わない。ユーザーへの確認が要るのは、main へのマージ、リリース、「守ること」の例外、実装役が両方とも使えないときの進め方だけ
-- **料金**: Claude、ChatGPT、Google のサブスクの範囲で動かす。`ANTHROPIC_API_KEY`・`OPENAI_API_KEY`・`GEMINI_API_KEY` は使わない。Codex は ChatGPT のログイン（`codex login`）、agy は Google アカウントのログイン（`oauth-personal`。ユーザーが対話モードで済ませたもの）で動かす
-- **実装役が使えないとき**: Codex が利用制限などで動かないときは、通常の実装を Gemini に回さない。制限の解除を待つ（制限が解ける時刻は出力にある）。待つ間は、Gemini に単純な作業だけを割り当てるか、Opus が設計・レビューなどを進める。Codex の制限中に通常の実装を進めたいときは、自動で切り替えず、ユーザーに、制限のリセットを待つか、Gemini Flash または Opus で実装を続けるかを確認する。Gemini が使えないときは、単純な作業を Codex に回してよい（確認は要らない）。両方とも使えないときも、自動で Opus の実装に切り替えない。ユーザーに、いったん開発を止めて制限のリセットを待つか、Opus で実装を続けるかを確認する（制限のリセットを待つほうがよい場合があるため）。確認するときは、止まった作業、制限が解ける時刻（出力にあれば）、残りの項目を示す。Opus で続けると決まったときは、同じプロンプトの範囲で実装し、コミットのメッセージには書かず、PR の説明に「実装役の制限のため Opus が実装」と書く
-- **流れ**:
-  1. 要件の確認（`docs/DESIGN.md`、必要ならモックアップ）
-  2. 実装役を決め、`git worktree add ../Snapwell-wt/<名前> -b <codex か gemini>/<名前> origin/main` で作業のフォルダを作り、そこで `dotnet restore` をしておく（`Directory.Build.props` の `RuntimeIdentifiers` で x64 と ARM64 の両方を復元する。`-r` を付けると片方だけになるので付けない。実装役は `dotnet restore` を実行しない・できないため）
-  3. `/codex-prompt` でプロンプトを書く。項目ごとに触ってよいファイルを決め、項目の間でファイルを重ねない。各項目に「受け入れ条件（テストで確かめる）」と「競合・境界の観点」を書き、最後の応答をコミット計画の JSON にさせる
-  4. Codex なら `.claude/codex/run-codex-exec.sh <worktree> <プロンプト> <出力フォルダ>`、Gemini なら `.claude/codex/run-agy-exec.sh <worktree> <プロンプト> <出力フォルダ> [モデル]`（モデルの既定は `gemini-3.8-flash-high`）を、Bash の `run_in_background` で起動する。終わると通知が 1 回届くので、待つ間に状態を見に行かない（ポーリングしない）。`run-agy-exec.sh` は、拒否されたコマンド（`denied=`）があったときや結果の JSON が無いときに 0 以外で終わる
-  5. 出力フォルダの `last.json`（コミット計画・チェックの結果・notes・manual_test）と差分を読み、ローカルでビルド（両 RID）・テスト・format を通す
-  6. `node .claude/codex/apply-commit-plan.mjs <worktree> <出力フォルダ>/last.json` で、項目ごとにコミットする（先に `--dry-run` で確かめる）。複数の項目が触ったファイル（`shared_files` が空でも、項目の `files` の重複を検出する）、ステージ済みの変更、計画に無い変更があれば止まるので、そのときは手で分ける。push して PR を作る
-  7. `/codex:adversarial-review` とサブエージェント `constraints-reviewer` で見る。フォーカスの文に「指摘ごとに、マージを止めるものか後回しでよいものかを書く」を入れる。Gemini が実装した作業も、レビューは同じ手順で行う（実装したのと別のモデルに見せるため）。敵対的レビューは Codex の枠を使うので、Codex の制限中はレビューを後ろにずらし、制限の解除後にまとめて行う
-  8. マージを止める指摘だけを直す（やり取りは 2 往復まで。直すのは、原則としてその作業を実装した実装役）。後回しの指摘は `docs/MANUAL_TEST.md` か、次の作業の候補に回す。採るかどうかの最後の判断は Opus が行う
-  9. main へのマージ（ユーザーが指示したときだけ）→ worktree とブランチを消す
-- **コミットと push は Opus が行う**: Codex のサンドボックスでは `.git` が書けず、ネットワークも止められている。agy は `git` のコマンドを許されていない。プロンプトには「コミットと push はしない」と書く。サンドボックスと許可は緩めない
-- **並行**: 互いに触るファイルが重ならない作業だけを並べる。最大 2 つから始める（Codex と Gemini に 1 つずつ割り当ててもよい）。作業ごとに別の worktree とブランチにする。完了の通知を受けてから次へ進む
-- **後片付け**: 起動のスクリプトは、終わったあとに worktree を参照するプロセスの数（`leftover=`）を出す。0 でなければ、その worktree を参照するプロセスだけを止める（dotnet のビルドサーバー `VBCSCompiler` や `MSBuild` が残りやすい）
-- **サンドボックスでの dotnet**（core-foundation で確認）: Codex の MXC サンドボックスの中では `dotnet build` は通るが、`dotnet test` と `dotnet format` は止まる（名前付きパイプへの接続が拒否される）。agy は `dotnet build` だけが許されている。どちらの実装役にもビルドまでを確かめさせ、テストと format は Opus がローカルで実行する。プロンプトでは test と format を `not_run` にしてよいと書く
-- **Windows の注意**: Git Bash から `cmd.exe /d /c` などを渡すと、MSYS が `/d` をパスに変える。`codex sandbox` で試すときは PowerShell から呼ぶ。agy は Claude Code の Bash から動かす（PowerShell のツールはサンドボックスの中で動き、`%LOCALAPPDATA%` への書き込みが外に出ないことがあった）。agy のプロンプトはコマンドラインの引数で渡すので、30000 字を超えるプロンプトは分ける
+## 役割分担
+
+- **Neon（Gemini 4 Neon）**: 統括。設計、モックアップ判断、適切なスキルの選択、他エージェントへの指示（プロンプト）の作成、ビルド・テスト・format・実機確認の統括、コミット、PR、リリース。
+- **Claude Haiku（`claude-haiku-5-5`）**: 実装役。Neon から渡されたプロンプトの範囲で実装・単体テスト作成・ビルド確認を行う。コミット・push はしない。
+- **GPT6.2 Sol（`gpt-6.2-sol`）**: 敵対的レビュー役。実装とは別系統のモデルとして差分を敵対的に点検する。指摘ごとに「マージを止めるもの（ブロッカー）」と「後回しでよいもの」を分ける。あわせて `constraints-reviewer` の観点で CLAUDE.md の「守ること」を点検する（`constraints-reviewer` 自体は Claude のサブエージェント）。
+- **ChatGPT 契約終了後の移行（2026 年 12 月中旬〜）**: ChatGPT の契約が無効になり次第、`codex` の呼び出しをやめる。敵対的レビューは **Neon が引き継ぐ**。実装役 Claude Haiku とは別モデルとしての独立性を保つため、Neon が実装の差分を読むときは、実装の経緯を前提にせず、CLAUDE.md の「守ること」と受け入れ条件から点検する。
+
+## 呼び出し方法（2 通り）
+
+- **Orca オーケストレーション（既定）**: `orca orchestration worker-start --environment local` で起動する。実装役は `--agent claude --model claude-haiku-5-5`、敵対的レビュー役は `--agent codex --model gpt-6.2-sol`。完了通知（`worker_done`）を待ち、ポーリングしない。
+- **ヘッドレス CLI（`.claude/codex/`）**: コミット計画 JSON による自動分割コミットなどを使いたいときに使う。
+  - 実装: `.claude/codex/run-haiku-exec.sh <worktree> <prompt.md> <出力フォルダ> [model]`（既定の model は `claude-haiku-5-5`）
+  - 敵対的レビュー: `.claude/codex/run-codex-review.sh <worktree> <base-ref> <出力フォルダ> [focus.md] [effort]`（read-only）
+  - コミット: `node .claude/codex/apply-commit-plan.mjs <worktree> <出力フォルダ>/last.json`（既定の Co-Authored-By は統括 Neon の行。`CO_AUTHOR` で変えられ、`none` でなし）
+  - `run-codex-exec.sh`・`run-agy-exec.sh` は旧体制互換・予備として残す。
+
+## 料金・認証
+
+Claude・ChatGPT・Google のサブスクリプションの枠で動かす。API キー課金は使わない（`ANTHROPIC_API_KEY`・`OPENAI_API_KEY`・`GEMINI_API_KEY` は使わない）。Claude Code のログイン、`codex login`（ChatGPT のログイン）、agy の Google アカウントのログインを使う。
+
+## 制限・障害時の扱い
+
+- **Claude Haiku が利用制限などで動かないとき**: 自動で別のモデルに切り替えない。ユーザーに、制限のリセットを待つか、Neon で代替実装するかを確認する。Neon で実装したときは、PR の説明に「実装役の制限のため Neon が実装」と明記する。
+- **GPT6.2 Sol が契約終了前に制限で使えないとき**: 制限の解除を待つか、Neon によるレビューに切り替えるかを Neon が判断する。制限の解除時刻が出力にあれば、それも見る。契約終了後は、自動で Neon が敵対的レビューを行う。
+- 両方とも使えないときは、ユーザーに、開発を止めて制限のリセットを待つか、Neon で続けるかを確認する。確認するときは、止まった作業、制限が解ける時刻（出力にあれば）、残りの項目を示す。
+- **Neon が実装した作業の独立確認**: 実装も確認も Neon が行うと、同じ目で見てしまう。そのため、ユーザーの確認を受けるか、テストと `constraints-reviewer` の点検（CLAUDE.md の「守ること」）を徹底し、PR の説明にどちらで確認したかを書く。
+
+## 標準フロー
+
+1. 要件の確認・設計・使用するスキルの選定（Neon）。`docs/DESIGN.md`、必要ならモックアップを読む。
+2. ブランチ／worktree の準備と `dotnet restore`。`git worktree add ../Snapwell-wt/<名前> -b claude-haiku/<名前> origin/main` で作業フォルダを作り、そこで `dotnet restore` をしておく（`-r` は付けない。`Directory.Build.props` の `RuntimeIdentifiers` で x64 と ARM64 の両方を復元する）。実装役は `dotnet restore` を実行しない。
+3. 実装指示プロンプトの作成（`.claude/skills/codex-prompt/SKILL.md` に従う）。項目ごとに触ってよいファイルを決め、項目の間でファイルを重ねない。各項目に受け入れ条件（テストで確かめる形）と競合・境界の観点を書き、最後の応答をコミット計画の JSON にさせる。
+4. 実装依頼。Orca ワーカーなら `orca orchestration worker-start --environment local --agent claude --model claude-haiku-5-5 --spec-file <prompt.md> --worktree path:<作業フォルダ>` で起動し、完了通知（`worker_done`）を待つ。ヘッドレスなら `.claude/codex/run-haiku-exec.sh <worktree> <prompt.md> <出力フォルダ>` を Bash の `run_in_background` で起動する（統括 Neon が使う）。
+5. Neon が差分を確認し、ローカルで `src/Snapwell.App` と `src/Snapwell.Settings` を、変更箇所にかかわらず必ず `win-x64`・`win-arm64` の両方でビルドし（`--no-restore`）、`dotnet test --no-restore`、`dotnet format --verify-no-changes --no-restore` を通す。WinUI の XAML を変えたときは、PR の前に実際に起動して画面が開くことを確かめる。
+6. 1 項目 1 コミットでコミットする（`apply-commit-plan.mjs` で項目ごとに当てる。先に `--dry-run` で確かめる。手で分けるときも項目ごとに）。push して PR を作る。
+7. GPT6.2 Sol による敵対的レビュー（Orca の `--agent codex --model gpt-6.2-sol`、またはヘッドレスの `run-codex-review.sh`）と、`constraints-reviewer` による点検。フォーカスの文に「指摘ごとに、マージを止めるものか後回しでよいものかを書く」を入れる。実装役と別のモデルに見せるため、実装した本人（Claude Haiku）のレビューは行わない。ChatGPT の契約終了後（2026 年 12 月中旬〜）は、Orca の codex と `run-codex-review.sh` を呼ばず、Neon が差分を読んで同じ観点で点検する。
+8. マージを止める指摘だけを直す（やり取りは 2 往復まで。原則としてその作業を実装した Claude Haiku に戻す）。後回しの指摘は `docs/MANUAL_TEST.md` か、次の作業の候補に回す。採否の最後の判断は Neon が行う。
+9. main へのマージ（ユーザーが指示したときだけ）→ worktree とブランチを消す。
+
+## 守ること（作業の進め方）
+
+- **コミットと push は Neon が行う**。実装役にはコミットと push を禁じる。
+- **禁止の担保（経路ごとの違い）**: Orca ワーカー（`worker-start`）には `--disallowedTools` を渡せないので、プロンプトで「コミット・push・git 全般・gh・PowerShell を使わない」と明記する。ヘッドレスの `run-haiku-exec.sh` は `--disallowedTools` で `Bash(git *)`・`Bash(gh *)`・`Bash(node .claude/codex/apply-commit-plan*)`・`PowerShell` を禁じるが、`claude -p` はユーザー設定（`~/.claude/settings.json` など）も読み込むため、そこに足された許可で上書きされうる。
+- **OS の守りは無い**: Windows ネイティブの Claude Code には OS レベルのサンドボックスが無い。そのため、どちらの経路でも担保は「プロンプトでの明示禁止」「リポジトリの `.claude/settings.json` の最小許可（`dotnet build`・`dotnet test`・`dotnet format` だけ）」「実行後の Neon の確認」の 3 つで行う。実行後は Neon が `git status --short`・`git diff --stat`・`git log --oneline -3` を見て、コミット・ブランチの変更・意図しない編集が無いことを確かめる。
+- **並行作業は触るファイルが重ならないものだけ**。作業ごとに別の worktree とブランチにする。完了の通知を受けてから次へ進む。
+- **後片付け**: 起動のスクリプトは、終わったあとに worktree を参照するプロセスの数（`leftover=`）を出す。0 でなければ、その worktree を参照するプロセスだけを止める（dotnet のビルドサーバー `VBCSCompiler` や `MSBuild` が残りやすい）。
+- **Windows の注意**: シェルの Git Bash は `C:\Program Files\Git\bin\bash.exe` を使う。Git Bash から `cmd.exe /d /c` などを渡すと、MSYS が `/d` をパスに変えるので、PowerShell から呼ぶ。
+- **テストと format の扱い**: 実装役がサンドボックスの中で `dotnet test` や `dotnet format` を実行して止まったときは、checks を `not_run` にして notes に書く。テストと format は Neon がローカルで実行する。
+- **変更の上限**: 1 つのプロンプトの項目は、多くても 5〜6 個にする。
