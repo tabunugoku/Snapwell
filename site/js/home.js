@@ -64,23 +64,29 @@
     'zh-hans': 'Snapwell · Windows 11 窗口管理器',
     'zh-hant': 'Snapwell · Windows 11 視窗管理員',
   };
-  // <head> の説明・OGP。英語と日本語は HTML に書いてある文をそのまま使う (中国語から戻したときに復元する)。
+  // <head> の説明・OGP。英語は HTML に書いてある文をそのまま使う (ほかの言語から戻したときに復元する)。日本語と中国語は下の META で置き換える。
   // JS を実行しないクローラーや共有のプレビューには英語が出る (言語ごとの URL は持たない)
   const META_SEL = { desc: 'meta[name="description"]', ogTitle: 'meta[property="og:title"]', ogDesc: 'meta[property="og:description"]', ogAlt: 'meta[property="og:image:alt"]' };
   const META_BASE = {};
   for (const k of Object.keys(META_SEL)) { const el = $(META_SEL[k]); if (el) META_BASE[k] = el.content; }
   const META = {
+    ja: {
+      desc: 'ウィンドウを投げると、ばねと磁石と画面の壁がいちばん近い区画へ運びます。Snapwell は Windows 11 でウィンドウを吸着・整列・リサイズできる、x64 と ARM64 のネイティブ版ウィンドウマネージャーです。',
+      ogTitle: TITLES.ja,
+      ogDesc: 'ウィンドウを投げると、ばねと磁石がいちばん近い区画へ運びます。x64 と ARM64 のネイティブ版。',
+      ogAlt: 'Snapwell のアプリアイコンと名称 Snapwell、横の英語タグライン「Throw a window. It lands in place.」',
+    },
     'zh-hans': {
       desc: '甩出窗口，弹簧、磁铁和屏幕边界会把它送入最近的格。Snapwell 在 Windows 11 上吸附、排列并调整窗口大小，提供 x64 和 ARM64 原生版本。',
       ogTitle: TITLES['zh-hans'],
       ogDesc: '甩出窗口，弹簧与磁铁会把它拉进最近的格。x64 和 ARM64 原生版本。',
-      ogAlt: 'Snapwell 的应用图标和名称 Snapwell，旁边是英文标语 “Throw a window. It lands in place.”',
+      ogAlt: 'Snapwell 的应用图标和名称 Snapwell，旁边是英文标语“Throw a window. It lands in place.”',
     },
     'zh-hant': {
       desc: '甩出視窗，彈簧、磁鐵與螢幕邊界會把它送進最近的格。Snapwell 在 Windows 11 上吸附、排列並調整視窗大小，提供 x64 與 ARM64 原生版本。',
       ogTitle: TITLES['zh-hant'],
       ogDesc: '甩出視窗，彈簧與磁鐵會把它拉進最近的格。x64 與 ARM64 原生版本。',
-      ogAlt: 'Snapwell 的應用程式圖示和名稱 Snapwell，旁邊是英文標語 “Throw a window. It lands in place.”',
+      ogAlt: 'Snapwell 的應用程式圖示與名稱 Snapwell，旁邊是英文標語「Throw a window. It lands in place.」',
     },
   };
   // data-lang の値 → <html lang> の値。data-aria-* / data-title-* の属性名の語尾 (dataset のキー)
@@ -457,7 +463,7 @@
   }
   launchWallOnly();
   const LAUNCH_NAMES = {
-    en: { 'left-half': 'Left half', 'right-half': 'Right half', 'q-tl': 'Top-left quarter', 'q-tr': 'Top-right quarter', 'q-bl': 'Bottom-left quarter', 'q-br': 'Bottom-right quarter', 't-l': 'Left third', 't-m': 'Middle third', 't-r': 'Right third', center: 'Center', max: 'Maximize', start: 'Start', cells: (w, h) => `${w} × ${h} cells` },
+    en: { 'left-half': 'Left half', 'right-half': 'Right half', 'q-tl': 'Top-left quarter', 'q-tr': 'Top-right quarter', 'q-bl': 'Bottom-left quarter', 'q-br': 'Bottom-right quarter', 't-l': 'Left third', 't-m': 'Center third', 't-r': 'Right third', center: 'Center', max: 'Maximize', start: 'Start', cells: (w, h) => `${w} × ${h} cells` },
     ja: { 'left-half': '左半分', 'right-half': '右半分', 'q-tl': '左上の 4 分の 1', 'q-tr': '右上の 4 分の 1', 'q-bl': '左下の 4 分の 1', 'q-br': '右下の 4 分の 1', 't-l': '左の 3 分の 1', 't-m': '中央の 3 分の 1', 't-r': '右の 3 分の 1', center: '中央', max: '最大化', start: '最初の位置', cells: (w, h) => `${w} × ${h} 区画` },
     'zh-hans': { 'left-half': '左半边', 'right-half': '右半边', 'q-tl': '左上 1/4', 'q-tr': '右上 1/4', 'q-bl': '左下 1/4', 'q-br': '右下 1/4', 't-l': '左 1/3', 't-m': '中间 1/3', 't-r': '右 1/3', center: '居中', max: '最大化', start: '初始位置', cells: (w, h) => `${w} × ${h} 格` },
     'zh-hant': { 'left-half': '左半邊', 'right-half': '右半邊', 'q-tl': '左上 1/4', 'q-tr': '右上 1/4', 'q-bl': '左下 1/4', 'q-br': '右下 1/4', 't-l': '左 1/3', 't-m': '中間 1/3', 't-r': '右 1/3', center: '置中', max: '最大化', start: '初始位置', cells: (w, h) => `${w} × ${h} 格` },
