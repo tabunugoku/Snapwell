@@ -38,7 +38,7 @@ public sealed class SetupWizardLocalizationTests : IDisposable
     /// <summary>矢印と文字キーの図を翻訳の語順で組み立て、文字キーを平文に残さない。</summary>
     [Theory]
     [InlineData(UiLanguage.Japanese, " + 矢印 / ")]
-    [InlineData(UiLanguage.English, " + arrows / ")]
+    [InlineData(UiLanguage.English, " + arrow keys / ")]
     public void HalvesTemplateSeparatesModifierAndLetterKeycaps(UiLanguage language, string separator)
     {
         var template = TextCatalog.Load(language).Get("Setup.Hotkeys.ArrowsTemplate");

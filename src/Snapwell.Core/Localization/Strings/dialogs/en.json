@@ -21,7 +21,7 @@
   "Dialogs.Rule.EditTitle": "Edit rule",
   "Dialogs.Rule.Add": "Add",
   "Dialogs.Rule.Save": "Save",
-  "Dialogs.Rule.Hint.Inherit": "This rule does not change placement.",
+  "Dialogs.Rule.Hint.Inherit": "This rule doesn't override placement settings.",
   "Dialogs.Rule.Hint.Exclude": "Exclude from moving, resizing, and snapping.",
   "Dialogs.Rule.Hint.PositionOnly": "Move windows without resizing them.",
   "Dialogs.Rule.Hint.ForceTarget": "Treat pop-ups and similar windows as regular windows.",

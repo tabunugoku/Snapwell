@@ -30,7 +30,7 @@
   "Rules_Exclusions.AutomationName": "Always excluded by Snapwell",
   "Rules_ExclusionHint.Text": "Rules cannot include these windows, even with Always include.",
   "Rules_HiddenExclusion.Text": "• Windows hidden by the system, including minimized windows and windows on other virtual desktops",
-  "Rules_OwnExclusion.Text": "• Snapwell windows and child windows",
+  "Rules_OwnExclusion.Text": "• Snapwell's own windows, and child windows",
   "Rules_ShellExclusion.Text": "• Shell windows such as the desktop, taskbar, Start menu, and hidden notification area icons",
   "Rules.Enabled": "On",
   "Rules.EditAction": "Edit rule: {conditions}",

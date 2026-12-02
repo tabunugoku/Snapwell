@@ -55,7 +55,7 @@ public sealed class SettingsSyncLocalizationTests : IDisposable
     /// <summary>フォルダーの判断は同じまま、重なりと無効なパスの理由を翻訳する。</summary>
     [Theory]
     [InlineData(UiLanguage.Japanese, "設定ファイルと同じフォルダー、その中、または親フォルダーは選べません。", "同期フォルダーのパスが正しくありません。")]
-    [InlineData(UiLanguage.English, "Choose a folder outside the settings folder, its subfolders, and its parents.", "The sync folder path is invalid.")]
+    [InlineData(UiLanguage.English, "You can't choose the settings folder, any of its subfolders, or any of its parent folders.", "The sync folder path is invalid.")]
     public void FolderValidationPreservesBoundaries(UiLanguage language, string overlap, string invalid)
     {
         UiText.Use(language);

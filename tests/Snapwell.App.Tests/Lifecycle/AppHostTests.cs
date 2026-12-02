@@ -86,11 +86,11 @@ public sealed class AppHostTests
     /// <summary>保持した状態は次の障害を待たず、端末の言語変更だけで再翻訳する。</summary>
     [Theory]
     [InlineData("reset", "壊れた設定を退避し、既定値で起動しました", "Damaged settings backed up; using defaults.")]
-    [InlineData("future", "新しいバージョンの設定を保護しています", "Protecting settings from a newer version")]
+    [InlineData("future", "新しいバージョンの設定を保護しています", "Protecting settings from a newer version.")]
     [InlineData("hooks", "入力フックを開始できません。Windows 標準のスナップを使用します", "Couldn't start input hooks. Using Windows Snap.")]
     [InlineData("restore", "Windows 標準のスナップを復元できませんでした。再起動時に再試行します", "Couldn't restore Windows Snap. Will retry on restart.")]
     [InlineData("reload", "設定を反映できませんでした。前の設定を使用しています", "Couldn't apply settings. Using the previous settings.")]
-    [InlineData("save", "端末状態を保存できませんでした。変更はこの起動中だけ有効です", "Device settings unsaved; changes last until exit.")]
+    [InlineData("save", "端末状態を保存できませんでした。変更はこの起動中だけ有効です", "Device state unsaved; changes last until exit.")]
     public void RetainedStatusChangesLanguageWithoutRepeatingFailure(string failure, string japanese, string english)
     {
         var previous = UiText.Current.Language;

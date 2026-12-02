@@ -6,10 +6,10 @@
   "Launcher.Group.CenterThird": "中间三分之一",
   "Launcher.Group.Center": "居中",
   "Launcher.Group.Maximize": "最大化",
-  "Launcher.Preset.top": "上半部分",
-  "Launcher.Preset.bottom": "下半部分",
-  "Launcher.Preset.left": "左半部分",
-  "Launcher.Preset.right": "右半部分",
+  "Launcher.Preset.top": "上半边",
+  "Launcher.Preset.bottom": "下半边",
+  "Launcher.Preset.left": "左半边",
+  "Launcher.Preset.right": "右半边",
   "Launcher.Preset.tl": "左上 1/4",
   "Launcher.Preset.tr": "右上 1/4",
   "Launcher.Preset.bl": "左下 1/4",
@@ -29,7 +29,7 @@
   "Launcher_Reset.Content": "恢复默认值",
   "Launcher_PreviewTitle.Text": "启动器预览",
   "Launcher_PreviewTarget.Text": "目标：窗口    8 × 8",
-  "Launcher_EmptyHint.Text": "没有可显示的预设（请在启动器设置中选择）。",
+  "Launcher_EmptyHint.Text": "没有可显示的预设。可在“设置 > 启动器”中选择。",
   "Launcher.Showing.One": "显示 {count} / {total} 项",
   "Launcher.Showing.Other": "显示 {count} / {total} 项"
 }

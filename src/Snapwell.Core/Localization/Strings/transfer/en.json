@@ -47,7 +47,7 @@
   "Transfer.Value.Grid": "{columns} × {rows}",
   "Transfer.Value.Rule": "{enabled}: {process}, {class}, {pattern}, {placement}, {corner}",
   "Transfer.Value.Monitor": "{name}: {columns} × {rows}, gap {gap}, edge margin {edge}",
-  "Transfer.Value.CustomFeel": "Custom (based on {feel}; mass {mass}, frequency {frequency}, damping ratio {damping})",
+  "Transfer.Value.CustomFeel": "Custom (based on {feel}; mass {mass}, natural frequency {frequency}, damping ratio {damping})",
   "Transfer.Value.Pixels": "{value} px",
   "Transfer_Dialog.Title": "Review settings to import",
   "Transfer_Dialog.PrimaryButtonText": "Replace all",

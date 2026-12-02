@@ -81,7 +81,7 @@ public sealed class LauncherLanguageLayoutTests : IDisposable
             presetIds: []);
         Assert.Contains(panel.Text, item => item.Value == "Target");
         Assert.Contains(panel.Text, item => item.Value == " Move");
-        Assert.Contains(panel.Text, item => item.Value == " + arrow keys: range");
+        Assert.Contains(panel.Text, item => item.Value == " + arrow keys: Range");
         Assert.Contains(panel.Text, item => item.Value.StartsWith("No presets to show.", StringComparison.Ordinal));
         Assert.Equal("None selected", LauncherWindowListText.Create().SelectionCount(0));
     }

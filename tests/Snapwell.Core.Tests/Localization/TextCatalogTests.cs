@@ -121,7 +121,7 @@ public sealed class TextCatalogTests
     public void PluralSelectsEnglishSingularAndInjectsCount()
     {
         var english = TextCatalog.Load(UiLanguage.English);
-        Assert.Equal("Monitor: 1", english.Plural("Tray.Monitors", 1, ("count", 99)));
+        Assert.Equal("Monitors: 1", english.Plural("Tray.Monitors", 1, ("count", 99)));
         Assert.Equal("Monitors: 2", english.Plural("Tray.Monitors", 2));
         Assert.Equal("Monitors: 0", english.Plural("Tray.Monitors", 0));
         Assert.Equal("Monitors: -1", english.Plural("Tray.Monitors", -1));

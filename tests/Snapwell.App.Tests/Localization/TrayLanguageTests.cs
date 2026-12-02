@@ -18,7 +18,7 @@ public sealed class TrayLanguageTests : IDisposable
     public void EnglishCatalogLocalizesTrayMenuStatusTooltipAndMonitorCount()
     {
         UiText.Use(UiLanguage.English);
-        Assert.Equal(new[] { "Arrange this monitor", "Open launcher", "Open settings", "Exit and restore Windows" },
+        Assert.Equal(new[] { "Arrange this monitor", "Open launcher", "Open settings", "Exit (restore Windows Snap)" },
             TrayMenuModel.Create(true, true).Select(item => item.Name));
         var layout = TrayMenuLayout.Create(new(1100, 800, 24, 24), new(0, 0, 1200, 900),
             TrayTaskbarEdge.Bottom, 1, false);
@@ -28,7 +28,7 @@ public sealed class TrayLanguageTests : IDisposable
         Assert.Equal("Error", (snapshot with { Status = "problem" }).StatusLabel);
         Assert.Equal("Snapwell (paused)", TrayIconPolicy.Tip(new(false, false, null)));
         Assert.Equal("Snapwell: problem", TrayIconPolicy.Tip(new(true, false, "problem")));
-        Assert.Equal("Monitor: 1", TrayMenuRenderer.MonitorDescription(1));
+        Assert.Equal("Monitors: 1", TrayMenuRenderer.MonitorDescription(1));
         Assert.Equal("Monitors: 2", TrayMenuRenderer.MonitorDescription(2));
     }
 

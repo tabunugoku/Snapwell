@@ -1,8 +1,8 @@
 {
   "LauncherUi.Target": "Target",
-  "LauncherUi.NoPresets": "No presets to show. Choose some in Settings > Launcher.",
+  "LauncherUi.NoPresets": "No presets to show. You can choose them in Settings > Launcher.",
   "LauncherUi.Hint.Move": "{keys} Move",
-  "LauncherUi.Hint.Range": "{keys} + arrow keys: range",
+  "LauncherUi.Hint.Range": "{keys} + arrow keys: Range",
   "LauncherUi.Hint.Place": "{keys} Place",
   "LauncherUi.Hint.Close": "{keys} Close",
   "LauncherUi.Selection.One": "{columns} × {rows} cell · {width} × {height}",
