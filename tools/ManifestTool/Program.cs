@@ -8,8 +8,14 @@ namespace ManifestTool;
 
 internal static class Program
 {
-    private static int Main(string[] args)
+    private static readonly byte[] _utf8Bom = [0xEF, 0xBB, 0xBF];
+
+    private static int Main(string[] args) => Run(args);
+
+    /// <summary>CLI の入口。エラーの出力先を渡せるので、テストは表示を捕まえて終了コードを確かめられる。</summary>
+    internal static int Run(string[] args, TextWriter? error = null)
     {
+        error ??= Console.Error;
         try
         {
             if (args.Length == 0) { throw new ToolException("Expected keygen, generate, sign, or verify."); }
@@ -33,14 +39,14 @@ internal static class Program
         }
         catch (ToolException ex)
         {
-            Console.Error.WriteLine(ex.Message);
+            error.WriteLine(ex.Message);
             return ex.ExitCode;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException
             or CryptographicException or FormatException or JsonException or InvalidOperationException)
         {
             // 例外には入力やパスが含まれ得るため、鍵の値を診断に流さない。
-            Console.Error.WriteLine("Command failed. Check options, input files, and key format.");
+            error.WriteLine("Command failed. Check options, input files, and key format.");
             return 1;
         }
     }
@@ -127,8 +133,16 @@ internal static class Program
             throw new ToolException("Invalid --published-at; expected an ISO 8601 timestamp with a time zone.");
         }
 
-        using var summaryDocument = JsonDocument.Parse(File.ReadAllBytes(options["summary"]));
+        var summaryBytes = File.ReadAllBytes(options["summary"]);
+        // エディタが付けた UTF-8 の BOM は、JSON として読む前に取り除く。
+        if (summaryBytes.AsSpan().StartsWith(_utf8Bom)) { summaryBytes = summaryBytes[_utf8Bom.Length..]; }
+        using var summaryDocument = JsonDocument.Parse(summaryBytes);
         var root = summaryDocument.RootElement;
+        if (root.ValueKind != JsonValueKind.Object)
+        {
+            throw new ToolException("The summary file root must be a JSON object.");
+        }
+
         if (!root.TryGetProperty("summary", out var summary) || summary.ValueKind != JsonValueKind.Object)
         {
             throw new ToolException("The summary file must contain a summary object.");

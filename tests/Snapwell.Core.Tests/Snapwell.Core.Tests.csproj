@@ -18,6 +18,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Snapwell.Core\Snapwell.Core.csproj" />
+    <ProjectReference Include="..\..\tools\ManifestTool\ManifestTool.csproj" />
   </ItemGroup>
 
 </Project>
