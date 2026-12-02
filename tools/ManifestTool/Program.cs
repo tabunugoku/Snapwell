@@ -129,11 +129,29 @@ internal static class Program
 
         using var summaryDocument = JsonDocument.Parse(File.ReadAllBytes(options["summary"]));
         var root = summaryDocument.RootElement;
-        if (!root.TryGetProperty("summary", out var summary) || summary.ValueKind != JsonValueKind.Object
-            || !summary.TryGetProperty("ja", out var japanese) || japanese.ValueKind != JsonValueKind.String
-            || !summary.TryGetProperty("en", out var english) || english.ValueKind != JsonValueKind.String)
+        if (!root.TryGetProperty("summary", out var summary) || summary.ValueKind != JsonValueKind.Object)
         {
-            throw new ToolException("The summary file must contain summary.ja and summary.en strings.");
+            throw new ToolException("The summary file must contain a summary object.");
+        }
+
+        // 更新画面は利用者の言語の要約を選ぶため、4 言語すべてを空でない文字列として持つ。
+        // latest.json に書き出す要約の言語。アプリの UiLanguage の言語コードと一致させる。
+        string[] summaryLanguages = ["ja", "en", "zh-Hans", "zh-Hant"];
+        var summaries = new List<(string Language, string Text)>();
+        foreach (var language in summaryLanguages)
+        {
+            if (!summary.TryGetProperty(language, out var text) || text.ValueKind != JsonValueKind.String)
+            {
+                throw new ToolException($"The summary file must contain summary.{language} as a string.");
+            }
+
+            var value = text.GetString();
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                throw new ToolException($"summary.{language} must not be blank.");
+            }
+
+            summaries.Add((language, value));
         }
 
         var releaseUrl = $"https://github.com/{options["repo"]}/releases";
@@ -145,8 +163,11 @@ internal static class Program
             writer.WriteString("version", version.ToString());
             writer.WriteString("publishedAt", publishedAt.UtcDateTime.ToString("O", CultureInfo.InvariantCulture));
             writer.WriteStartObject("summary");
-            writer.WriteString("ja", japanese.GetString());
-            writer.WriteString("en", english.GetString());
+            foreach (var (language, text) in summaries)
+            {
+                writer.WriteString(language, text);
+            }
+
             writer.WriteEndObject();
             writer.WriteString("releaseNotesUrl", $"{releaseUrl}/tag/{tag}");
             writer.WriteStartObject("files");

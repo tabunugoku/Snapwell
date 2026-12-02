@@ -1,7 +1,9 @@
 {
   "summary": {
     "ja": "画面の言語に中国語（簡体字・繁体字）を足しました。Windows にフックを外されたときと、スリープ復帰やロック解除のあとに、フックを張り直します。",
-    "en": "Added Chinese (Simplified and Traditional) to the interface languages. Snapwell now reinstalls its input hooks when Windows drops them, and after sleep, unlock or reconnect."
+    "en": "Added Chinese (Simplified and Traditional) to the interface languages. Snapwell now reinstalls its input hooks when Windows drops them, and after sleep or unlock.",
+    "zh-Hans": "界面语言新增中文（简体、繁体）。在 Windows 移除挂钩后，以及从睡眠恢复或解锁屏幕后，会自动重新安装挂钩。",
+    "zh-Hant": "介面語言新增中文（簡體、繁體）。在 Windows 移除攔截程式後，以及從睡眠喚醒或解除鎖定後，會自動重新安裝攔截程式。"
   },
   "minimumSupported": null
 }
