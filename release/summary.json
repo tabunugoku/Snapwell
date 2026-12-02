@@ -1,9 +1,9 @@
 {
   "summary": {
-    "ja": "画面の言語に中国語（簡体字・繁体字）を足しました。Windows にフックを外されたときと、スリープ復帰やロック解除のあとに、フックを張り直します。",
-    "en": "Added Chinese (Simplified and Traditional) to the interface languages. Snapwell now reinstalls its input hooks when Windows drops them, and after sleep or unlock.",
-    "zh-Hans": "界面语言新增中文（简体、繁体）。在 Windows 移除挂钩后，以及从睡眠恢复或解锁屏幕后，会自动重新安装挂钩。",
-    "zh-Hant": "介面語言新增中文（簡體、繁體）。在 Windows 移除攔截程式後，以及從睡眠喚醒或解除鎖定後，會自動重新安裝攔截程式。"
+    "ja": "英語・中国語（簡体字・繁体字）の画面文言と用語を見直し、更新の要約を中国語でも表示できるようにしました。Windows App SDK などの依存パッケージも更新しています。",
+    "en": "Refined the English and Chinese (Simplified and Traditional) interface wording and terminology, and added Chinese update summaries. Also updated dependencies including the Windows App SDK.",
+    "zh-Hans": "校对了英文与中文（简体、繁体）的界面文案和术语，并支持以中文显示更新摘要。同时更新了 Windows App SDK 等依赖包。",
+    "zh-Hant": "校對了英文與中文（簡體、繁體）的介面文案與術語，並支援以中文顯示更新摘要。同時更新了 Windows App SDK 等相依套件。"
   },
   "minimumSupported": null
 }
