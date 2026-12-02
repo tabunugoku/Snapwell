@@ -1,4 +1,7 @@
 using System.Text;
+using System.Text.Json;
+using Snapwell.Core.Localization;
+using Snapwell.Core.Tests.Localization;
 using Snapwell.Core.Updates;
 
 namespace Snapwell.Core.Tests.Updates;
@@ -81,6 +84,34 @@ public sealed class UpdateManifestParserTests
         var noSummary = ManifestTestData.Parse(ManifestTestData.Json.Replace(
             "\"summary\":{\"en\":\"Fixes\",\"ja\":\"修正\"},", ""));
         Assert.Null(noSummary.GetSummary("ja"));
+    }
+
+    /// <summary>中国語の要約は画面の言語で選び、欠けていれば英語に戻す。</summary>
+    [Fact]
+    public void ChineseSummariesUseTheirLanguageAndFallBackToEnglish()
+    {
+        var manifest = ManifestTestData.Parse(ManifestTestData.Json.Replace(
+            "\"summary\":{\"en\":\"Fixes\",\"ja\":\"修正\"},",
+            "\"summary\":{\"en\":\"Fixes\",\"ja\":\"修正\",\"zh-Hans\":\"修复\",\"zh-Hant\":\"修復\"},"));
+        Assert.Equal("修复", manifest.GetSummary(UiLanguage.ChineseSimplified));
+        Assert.Equal("修復", manifest.GetSummary(UiLanguage.ChineseTraditional));
+        var withoutChinese = ManifestTestData.Parse();
+        Assert.Equal("Fixes", withoutChinese.GetSummary(UiLanguage.ChineseSimplified));
+        Assert.Equal("Fixes", withoutChinese.GetSummary(UiLanguage.ChineseTraditional));
+    }
+
+    /// <summary>リポジトリの release/summary.json に 4 言語すべての非空白の要約がある。</summary>
+    [Fact]
+    public void RepositorySummaryHasEveryLanguage()
+    {
+        var path = Path.Combine(SourceScan.RepositoryRoot(), "release", "summary.json");
+        using var document = JsonDocument.Parse(File.ReadAllBytes(path));
+        var summary = document.RootElement.GetProperty("summary");
+        foreach (var language in new[] { "ja", "en", "zh-Hans", "zh-Hant" })
+        {
+            Assert.False(string.IsNullOrWhiteSpace(summary.GetProperty(language).GetString()),
+                $"summary.{language} is blank.");
+        }
     }
 
     /// <summary>既知の URL は HTTPS とホストを必須にし userinfo を拒否する。</summary>

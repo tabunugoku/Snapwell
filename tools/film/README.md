@@ -36,7 +36,7 @@ node render.mjs --lang en --still 6.9,12.6,24.3   # 場面の確認だけ (数�
 
 ### 要確認 (訳)
 
-中国語のネイティブの確認はない。窓の名前 (笔记・照片・邮件・计算器 / 筆記・相片・郵件・小算盤。架空の汎用名)、`自己的格`、吸附先の `上中`・`下中`、繁体字の `視窗管理員`、締めの 2 文 (`甩出窗口，吸附到位。`)、Windows 標準スナップの比較の `左半部分`・`左半部` (ランチャーのプリセット名。ホットキーは `左半边`)。`甩到下一个显示器` はアプリの `移到下一个显示器` と違うが、ja・en の動画もアプリと違う形なのでそこに合わせた。「隣へ寄せる」は、アプリと README に合わせて `靠向` を使う (用語集の主訳は `贴靠`/`貼齊` だが、Windows のスナップと同じ語になるため)。
+中国語のネイティブの確認はない。窓の名前 (笔记・照片・邮件・计算器 / 筆記・相片・郵件・小算盤。架空の汎用名)、`自己的格`、吸附先の `上中`・`下中`、繁体字の `視窗管理員`、締めの 2 文 (`甩出窗口，吸附到位。`)。`左半边`・`右半边` は、ランチャーのプリセット名と比較の名前に統一した (辞書の `左半边` に合わせた)。`甩到下一个显示器` はアプリの `移到下一个显示器` と違うが、ja・en の動画もアプリと違う形なのでそこに合わせた。「隣へ寄せる」は、アプリと README に合わせて `靠向` を使う (用語集の主訳は `贴靠`/`貼齊` だが、Windows のスナップと同じ語になるため)。
 
 ### 書体 (中国語)
 
@@ -118,7 +118,7 @@ node audio/mix.mjs --lang ja
 ## README の画面写真とソーシャルプレビュー
 README の画像は `docs/images/` にあり、言語ごとに `-ja` / `-en` / `-zh-hans` / `-zh-hant` の 4 枚がある (動画の場面の 3 組は 4 言語、設定画面の 2 組は ja・en だけ)。作り方は 2 通り。
 
-- 紹介動画の場面 (`film-throw`、`film-launcher`、`film-arrange`): `node render.mjs --lang ja --still 8.2,13.4,17.5` (`--lang en`・`zh-hans`・`zh-hant` も) で静止画を書き出し、JPEG に変えて置く。動画の場面なので、モックアップ相当の画面になる。
+- 紹介動画の場面 (`film-throw`、`film-launcher`、`film-arrange`): `node render.mjs --lang ja --still 8.2,13.4,17.1` (`--lang en`・`zh-hans`・`zh-hant` も) で静止画を書き出し、JPEG に変えて置く。動画の場面なので、モックアップ相当の画面になる。
 - 設定画面 (`settings-feel`、`settings-keys`): 実物を撮る。`capture-settings.ps1` が `Snapwell.Settings.exe` を起動し、サイドバーの項目を選んでウィンドウを PNG にする。サイドバー下のバージョン表示を合わせるため、`dotnet build src/Snapwell.Settings/Snapwell.Settings.csproj -c Release -r <RID> -p:Version=<版>` で作った exe を使う。英語版・中国語版は `%LOCALAPPDATA%\Snapwell\device.json` の `"Language"` を一時的に `"en"`・`"zh-Hans"`・`"zh-Hant"` にして撮り、元のファイルに戻す。撮ったあとは幅 1200 px に縮める。個人のアカウント名やファイル名が写っていないことを確かめる。
 
 `node shots.mjs` は、GitHub のソーシャルプレビュー (1280 × 640、`social.html`) を `tools/film/social-preview.png` に書き出す (ホームページでは使わないので `site/` には置かない)。ソーシャルプレビューは API で設定できないため、リポジトリの Settings → General → Social preview に手でアップロードする。サイトの共有画像 (`og.png`、1200 × 630) は `og.html` から作る。

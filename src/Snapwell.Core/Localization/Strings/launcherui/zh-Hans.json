@@ -1,6 +1,6 @@
 {
   "LauncherUi.Target": "目标",
-  "LauncherUi.NoPresets": "没有可显示的预设。请在“设置 > 启动器”中选择。",
+  "LauncherUi.NoPresets": "没有可显示的预设。可在“设置 > 启动器”中选择。",
   "LauncherUi.Hint.Move": "{keys} 移动",
   "LauncherUi.Hint.Range": "{keys} + 方向键：选择范围",
   "LauncherUi.Hint.Place": "{keys} 放置",

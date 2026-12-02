@@ -8,8 +8,14 @@ namespace ManifestTool;
 
 internal static class Program
 {
-    private static int Main(string[] args)
+    private static readonly byte[] _utf8Bom = [0xEF, 0xBB, 0xBF];
+
+    private static int Main(string[] args) => Run(args);
+
+    /// <summary>CLI の入口。エラーの出力先を渡せるので、テストは表示を捕まえて終了コードを確かめられる。</summary>
+    internal static int Run(string[] args, TextWriter? error = null)
     {
+        error ??= Console.Error;
         try
         {
             if (args.Length == 0) { throw new ToolException("Expected keygen, generate, sign, or verify."); }
@@ -33,14 +39,14 @@ internal static class Program
         }
         catch (ToolException ex)
         {
-            Console.Error.WriteLine(ex.Message);
+            error.WriteLine(ex.Message);
             return ex.ExitCode;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException
             or CryptographicException or FormatException or JsonException or InvalidOperationException)
         {
             // 例外には入力やパスが含まれ得るため、鍵の値を診断に流さない。
-            Console.Error.WriteLine("Command failed. Check options, input files, and key format.");
+            error.WriteLine("Command failed. Check options, input files, and key format.");
             return 1;
         }
     }
@@ -127,13 +133,39 @@ internal static class Program
             throw new ToolException("Invalid --published-at; expected an ISO 8601 timestamp with a time zone.");
         }
 
-        using var summaryDocument = JsonDocument.Parse(File.ReadAllBytes(options["summary"]));
+        var summaryBytes = File.ReadAllBytes(options["summary"]);
+        // エディタが付けた UTF-8 の BOM は、JSON として読む前に取り除く。
+        if (summaryBytes.AsSpan().StartsWith(_utf8Bom)) { summaryBytes = summaryBytes[_utf8Bom.Length..]; }
+        using var summaryDocument = JsonDocument.Parse(summaryBytes);
         var root = summaryDocument.RootElement;
-        if (!root.TryGetProperty("summary", out var summary) || summary.ValueKind != JsonValueKind.Object
-            || !summary.TryGetProperty("ja", out var japanese) || japanese.ValueKind != JsonValueKind.String
-            || !summary.TryGetProperty("en", out var english) || english.ValueKind != JsonValueKind.String)
+        if (root.ValueKind != JsonValueKind.Object)
         {
-            throw new ToolException("The summary file must contain summary.ja and summary.en strings.");
+            throw new ToolException("The summary file root must be a JSON object.");
+        }
+
+        if (!root.TryGetProperty("summary", out var summary) || summary.ValueKind != JsonValueKind.Object)
+        {
+            throw new ToolException("The summary file must contain a summary object.");
+        }
+
+        // 更新画面は利用者の言語の要約を選ぶため、4 言語すべてを空でない文字列として持つ。
+        // latest.json に書き出す要約の言語。アプリの UiLanguage の言語コードと一致させる。
+        string[] summaryLanguages = ["ja", "en", "zh-Hans", "zh-Hant"];
+        var summaries = new List<(string Language, string Text)>();
+        foreach (var language in summaryLanguages)
+        {
+            if (!summary.TryGetProperty(language, out var text) || text.ValueKind != JsonValueKind.String)
+            {
+                throw new ToolException($"The summary file must contain summary.{language} as a string.");
+            }
+
+            var value = text.GetString();
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                throw new ToolException($"summary.{language} must not be blank.");
+            }
+
+            summaries.Add((language, value));
         }
 
         var releaseUrl = $"https://github.com/{options["repo"]}/releases";
@@ -145,8 +177,11 @@ internal static class Program
             writer.WriteString("version", version.ToString());
             writer.WriteString("publishedAt", publishedAt.UtcDateTime.ToString("O", CultureInfo.InvariantCulture));
             writer.WriteStartObject("summary");
-            writer.WriteString("ja", japanese.GetString());
-            writer.WriteString("en", english.GetString());
+            foreach (var (language, text) in summaries)
+            {
+                writer.WriteString(language, text);
+            }
+
             writer.WriteEndObject();
             writer.WriteString("releaseNotesUrl", $"{releaseUrl}/tag/{tag}");
             writer.WriteStartObject("files");

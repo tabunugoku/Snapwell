@@ -46,7 +46,7 @@ public sealed class SettingsSyncServiceTests : IDisposable
             UiText.Use(UiLanguage.English);
             release.Set();
             var message = await _log.Next();
-            Assert.Contains("Couldn't access the sync folder or device settings.", message);
+            Assert.Contains("Couldn't access the sync folder or device state.", message);
             Assert.DoesNotContain("private path", message);
         }
         finally

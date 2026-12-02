@@ -5,7 +5,7 @@
   "Look_CornersDescription.Text": "Uses DWM corner settings. Windows sets the radius (about 8 px).",
   "Look_CornerBox.AutomationName": "Window corners",
   "Look_ZonePreviewTitle.Text": "Zone preview",
-  "Look_ZonePreviewDescription.Text": "Highlights the snap target in blue from release to rest. While resizing, highlights the target until you release (with Snap after resizing on in Grid and gaps). Turn off to hide both.",
+  "Look_ZonePreviewDescription.Text": "When you throw a window, highlights the snap target in blue from release to rest. While resizing, highlights the target until you release (when Snap after resizing is on in Grid and gaps). Turn off to hide both.",
   "Look_ZonePreviewToggle.AutomationName": "Zone preview",
   "Look_CornerExamplesTitle.Text": "Corner examples",
   "Look_CornerExamplesHint.Text": "Maximized and borderless windows stay unchanged. Use App rules to set corners for individual borderless windows.",

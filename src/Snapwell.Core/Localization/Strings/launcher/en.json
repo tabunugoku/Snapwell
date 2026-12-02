@@ -29,7 +29,7 @@
   "Launcher_Reset.Content": "Reset to default",
   "Launcher_PreviewTitle.Text": "Launcher preview",
   "Launcher_PreviewTarget.Text": "Target: window    8 × 8",
-  "Launcher_EmptyHint.Text": "No presets to show (choose them in Launcher settings).",
+  "Launcher_EmptyHint.Text": "No presets to show. You can choose them in Settings > Launcher.",
   "Launcher.Showing.One": "Showing {count} of {total}",
   "Launcher.Showing.Other": "Showing {count} of {total}"
 }

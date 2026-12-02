@@ -12,7 +12,7 @@ Snapwell 是一款適用於 Windows 11 的視窗管理員。把視窗甩出去�
 
 [![Snapwell 影片的一個場景：甩出的視窗落入一格](docs/images/film-throw-zh-hant.jpg)](https://tabunugoku.github.io/Snapwell/)
 
-影片配有音效與音樂。它不是應用程式的螢幕錄影，而是以與 Snapwell 相同的物理模型驅動的介面模型（mockup）。在[首頁](https://tabunugoku.github.io/Snapwell/)上，您可以親自甩一甩視窗。
+影片配有音效與音樂。它不是應用程式的螢幕錄影，而是以與 Snapwell 相同的物理模型驅動的模擬介面（mockup）。在[首頁](https://tabunugoku.github.io/Snapwell/)上，您可以親自甩一甩視窗。
 
 ## 特色
 
@@ -47,7 +47,7 @@ Snapwell 是一款適用於 Windows 11 的視窗管理員。把視窗甩出去�
 
 在啟動器中還可以最多選取 9 個視窗，一併排列。
 
-[![4 × 3 網格上的啟動器及預設（影片的一個場景，影片為介面模型）](docs/images/film-launcher-zh-hant.jpg)](https://tabunugoku.github.io/Snapwell/)
+[![4 × 3 網格上的啟動器及預設（影片的一個場景，影片為模擬介面）](docs/images/film-launcher-zh-hant.jpg)](https://tabunugoku.github.io/Snapwell/)
 
 ### 排列
 
@@ -82,7 +82,7 @@ Snapwell 提供 4 種排列方式。
 | 排列目前的顯示器（網格） | Ctrl+Alt+A |
 | 水平並排、垂直堆疊、主視窗與堆疊 | Ctrl+Alt+Shift+H、V、M |
 | 排列所有顯示器 | Ctrl+Alt+Shift+A |
-| 甩到下一個顯示器 | Ctrl+Alt+PageUp、PageDown |
+| 甩到相鄰的顯示器 | Ctrl+Alt+PageUp、PageDown |
 | 暫停／繼續 | Ctrl+Alt+Pause |
 
 ![設定視窗的「快速鍵」頁面](docs/images/settings-keys-zh-hant.png)
@@ -95,7 +95,7 @@ Snapwell 提供 4 種排列方式。
 
 Windows 內建的貼齊與貼齊版面配置會與 Snapwell 的視窗移動相互衝突，因此可以在設定視窗中關閉內建貼齊。另一個選項可將 Win + 方向鍵取代為左、右、上、下半邊。
 
-只有在您同意並在設定視窗中開啟後，Snapwell 才會變更 Windows 設定。變更前的原始值會儲存在另一個檔案中，並在您關閉該選項時、Snapwell 結束時，以及當機後下次啟動時還原。設定視窗中的「還原 Windows 行為」按鈕也能達到同樣的效果。
+只有在您同意並在設定視窗中開啟後，Snapwell 才會變更 Windows 設定。變更前的原始值會儲存在另一個檔案中，並在您關閉該選項時、Snapwell 結束時，以及當機後下次啟動時還原。設定視窗中的「還原 Windows 預設行為」按鈕也能達到同樣的效果。
 
 「登入時啟動」同樣在您開啟之前不會註冊，關閉後會移除註冊。
 
@@ -157,23 +157,23 @@ dotnet publish src/Snapwell.Settings/Snapwell.Settings.csproj -c Release -r $rid
 | 資料夾 | 內容 |
 |---|---|
 | `src/Snapwell.Core/` | 物理模型、網格與間距的計算、排列、設定模型。不依賴 Win32。 |
-| `src/Snapwell.Platform/` | Win32 層：攔截程序（hook）、視窗移動、顯示器、DWM、對 Windows 內建貼齊的控制。 |
+| `src/Snapwell.Platform/` | Win32 層：攔截程式（hook）、視窗移動、顯示器、DWM、對 Windows 內建貼齊的控制。 |
 | `src/Snapwell.App/` | 常駐系統匣的應用程式本體、覆疊層與啟動器。 |
 | `src/Snapwell.Settings/` | 設定視窗（WinUI 3）。 |
 | `tests/` | xUnit 單元測試。 |
-| `docs/` | 設計、介面模型（mockup）以及需要在實機上檢查的事項。 |
+| `docs/` | 設計、模擬介面（mockup）以及需要在實機上檢查的事項。 |
 | `site/` | 首頁（GitHub Pages）。 |
 
-設計見 [docs/DESIGN.md](docs/DESIGN.md)，介面模型是 [docs/mockups/snapwell.html](docs/mockups/snapwell.html)。發行步驟見 [docs/RELEASE.md](docs/RELEASE.md)，實機檢查見 [docs/MANUAL_TEST.md](docs/MANUAL_TEST.md)。
+設計見 [docs/DESIGN.md](docs/DESIGN.md)，模擬介面是 [docs/mockups/snapwell.html](docs/mockups/snapwell.html)。發行步驟見 [docs/RELEASE.md](docs/RELEASE.md)，實機檢查見 [docs/MANUAL_TEST.md](docs/MANUAL_TEST.md)。
 
 ## Code signing policy
 
 Free code signing provided by [SignPath.io](https://about.signpath.io/), certificate by [SignPath Foundation](https://signpath.org/).
 
-本政策是為向 SignPath Foundation 申請免費程式碼簽署而撰寫的。在申請獲准之前，我們散發的版本不帶簽章。從獲准後的第一個版本起，我們將依以下政策簽署。Snapwell 在更新前檢查的更新簽章，與此處的程式碼簽署是兩套不同的機制。
+本政策是為向 SignPath Foundation 申請免費程式碼簽署而撰寫的。在申請獲准之前，我們散發的版本不帶簽章。從獲准後的第一個版本起，我們將依以下原則簽署。Snapwell 在更新前檢查的更新簽章，與此處的程式碼簽署是兩套不同的機制。
 
 - 我們簽署的是放入發行 zip 的 `Snapwell.exe` 與 `Snapwell.Settings.exe`。Microsoft 等第三方元件不會重新簽署。
-- 只有由 GitHub Actions 上的 `release.yml` 工作流程，根據本存放庫帶標籤的提交所建置的版本才會簽署。在本機建置的版本絕不簽署。
+- 只有由 GitHub Actions 上的 `release.yml` 工作流程，根據本儲存庫帶標籤的提交所建置的版本才會簽署。在本機建置的版本絕不簽署。
 - 每次發行，都由核准者手動核准簽署要求。
 - 所有已簽署檔案的中繼資料中，產品名稱與版本保持一致。
 - 角色如下。目前只有一位維護者，兼任所有角色。
@@ -183,7 +183,7 @@ Free code signing provided by [SignPath.io](https://about.signpath.io/), certifi
 | 提交者與審查者 | [tabunugoku](https://github.com/tabunugoku) |
 | 核准者 | [tabunugoku](https://github.com/tabunugoku) |
 
-- 對存放庫的變更，由維護者審查後再合併。與簽署相關的 GitHub 與 SignPath 帳戶均使用多重要素驗證加以保護。
+- 對儲存庫的變更，由維護者審查後再合併。與簽署相關的 GitHub 與 SignPath 帳戶均使用多重要素驗證加以保護。
 - 如發現未簽署的版本或簽署問題，請在 [Issues](https://github.com/tabunugoku/Snapwell/issues) 中回報。
 
 ## 隱私權政策

@@ -8,26 +8,26 @@
   <strong>English</strong> | <a href="README.ja.md">日本語</a> | <a href="README.zh-Hans.md">简体中文</a> | <a href="README.zh-Hant.md">繁體中文</a>
 </p>
 
-Snapwell is a window manager for Windows 11. Throw a window, and a spring and a magnet pull it into the nearest zone of your grid.
+Snapwell is a window manager for Windows 11. Throw a window, and a spring and a magnet pull it into the nearest cell of your grid.
 
-[![A scene from the Snapwell film: a thrown window settles into a zone](docs/images/film-throw-en.jpg)](https://tabunugoku.github.io/Snapwell/)
+[![A scene from the Snapwell film: a thrown window settles into a cell](docs/images/film-throw-en.jpg)](https://tabunugoku.github.io/Snapwell/)
 
 The film has sound effects and music. It is not a screen recording of the app. It shows a mockup of the interface, driven by the same physics model as Snapwell. On the [home page](https://tabunugoku.github.io/Snapwell/) you can throw a window yourself.
 
 ## Highlights
 
-- Divide the screen into a grid such as 8 × 8, then place and resize windows in whole zones.
+- Divide the screen into a grid such as 8 × 8, then place and resize windows in whole cells.
 - Set the gap between windows and the margin at the screen edge in pixels. A gap of 0 packs windows flush.
-- From the speed you let go with, Snapwell predicts where a window would stop, then carries it to a zone or a corner with a spring, a magnet and walls.
+- From the speed you let go with, Snapwell predicts where a window would stop, then carries it to a cell or a corner with a spring, a magnet and walls.
 - Work with hotkeys, a launcher and a tray menu.
 - Native on x64 and ARM64. There is no x86 build.
-- Network access is limited to the optional update check and, only when you click "Update and restart", the download of the release package, which it verifies against the update signature. No DLL is injected into other apps.
+- Network access is limited to the optional update check and, only when you click Update and restart, the download of the release package, which it verifies against the update signature. No DLL is injected into other apps.
 
 ## Features in detail
 
 ### Throw to snap
 
-Grab a title bar and let go. Snapwell reads the speed at release, predicts where the window would stop, and carries it to the nearest zone. You can snap to zones or to corners, and you can show the prediction line and a preview of the zone the window will land in.
+Grab a title bar and let go. Snapwell reads the speed at release, predicts where the window would stop, and carries it to the nearest cell. You can snap to cells or to corners, and you can show the prediction line and a preview of the cell the window will land in.
 
 Motion is computed from mass, stiffness and damping. No durations or easing curves are fixed. On the Feel page of the settings window, pick one of four presets or set the values yourself.
 
@@ -37,13 +37,13 @@ Motion is computed from mass, stiffness and damping. No durations or easing curv
 
 You choose a grid for each monitor, such as 8 × 8, 12 × 6 or 6 × 4. The gap between windows and the margin at the screen edge can each be set from 0 to 200 px.
 
-Hotkeys grow or shrink the front window one zone at a time. An option also snaps a window to the nearest zone boundary when you release it after resizing by hand.
+Hotkeys grow or shrink the front window one cell at a time. An option also snaps a window to the nearest cell boundary when you release it after resizing by hand.
 
-The Center preset and Ctrl+Alt+C use the zones nearest the middle of the screen, symmetrically. This also works on grids that cannot hit the middle exactly, such as 12 × 12.
+The Center preset and Ctrl+Alt+C use the cells nearest the middle of the screen, symmetrically. This also works on grids that cannot hit the middle exactly, such as 12 × 12.
 
 ### Launcher
 
-Ctrl+Alt+Space opens the launcher. A grid appears over the monitor that holds the target window, and the window fits the range of zones you drag across. Presets are also available: halves, quarters, thirds, two-thirds, center and maximize, among others.
+Ctrl+Alt+Space opens the launcher. A grid appears over the monitor that holds the target window, and the window fits the range of cells you drag across. Presets are also available: halves, quarters, thirds, two-thirds, center and maximize, among others.
 
 From the launcher you can also select up to nine windows and arrange them together.
 
@@ -54,8 +54,8 @@ From the launcher you can also select up to nine windows and arrange them togeth
 Snapwell arranges windows in one of four layouts.
 
 - Grid
-- Row
-- Column
+- Side by side
+- Stacked
 - Main and stack (the front window on the left half, the others stacked down the right half)
 
 The target can be the current monitor, all monitors, or the windows you picked in the launcher. Ctrl+Alt+A arranges the windows on the current monitor in a grid.
@@ -64,7 +64,7 @@ The target can be the current monitor, all monitors, or the windows you picked i
 
 ### Snap to a neighbor, move between monitors
 
-Ctrl+Alt+Shift+J, L, I and K move the front window against the edge of the neighboring window on its left, right, top or bottom, leaving the gap you set. Ctrl+Alt+PageUp and PageDown throw it to the next monitor.
+Ctrl+Alt+Shift+J, L, I and K move the front window against the edge of the neighboring window on its left, right, top or bottom, leaving the gap you set. Ctrl+Alt+PageUp and PageDown throw it to the previous or next monitor.
 
 ### Hotkeys
 
@@ -77,12 +77,12 @@ Every hotkey can be changed on the Hotkeys page of the settings window. The main
 | Quarters (top left, top right, bottom left, bottom right) | Ctrl+Alt+U, I, J, K |
 | Maximize | Ctrl+Alt+Enter |
 | Center | Ctrl+Alt+C |
-| Grow or shrink by one zone | Ctrl+Alt+Shift+arrow |
+| Grow or shrink by one cell | Ctrl+Alt+Shift+arrow keys |
 | Move against a neighbor's edge (left, right, top, bottom) | Ctrl+Alt+Shift+J, L, I, K |
 | Arrange the current monitor (grid) | Ctrl+Alt+A |
-| Arrange as a row, a column, or main and stack | Ctrl+Alt+Shift+H, V, M |
+| Arrange side by side, stacked, or main and stack | Ctrl+Alt+Shift+H, V, M |
 | Arrange all monitors | Ctrl+Alt+Shift+A |
-| Throw to the next monitor | Ctrl+Alt+PageUp, PageDown |
+| Throw to the previous or next monitor | Ctrl+Alt+PageUp, PageDown |
 | Pause and resume | Ctrl+Alt+Pause |
 
 ![The Hotkeys page of the settings window](docs/images/settings-keys-en.png)
@@ -93,9 +93,9 @@ For a particular app's windows, you can leave them out of Snapwell, move only th
 
 ### Windows' own snapping
 
-Windows' built-in Snap and snap layouts overlap with Snapwell's motion, so the settings window can turn the built-in snapping off. Another option replaces Win+arrow with left, right, top and bottom halves.
+Windows' built-in Snap and snap layouts overlap with Snapwell's motion, so the settings window can turn the built-in snapping off. Another option replaces Win + arrow keys with left, right, top and bottom halves.
 
-Snapwell changes an OS setting only when you agree and switch it on in the settings window. It saves the original value in a separate file and restores it when you turn the option off, when Snapwell quits, and at the next start after a crash. The Restore standard behavior button in the settings window does the same.
+Snapwell changes an OS setting only when you agree and switch it on in the settings window. It saves the original value in a separate file and restores it when you turn the option off, when Snapwell quits, and at the next start after a crash. The Restore Windows behavior button in the settings window does the same.
 
 Starting at sign-in is also not registered until you turn it on. Turning it off removes the registration.
 
@@ -104,8 +104,8 @@ Starting at sign-in is also not registered until you turn it on. Turning it off 
 - Settings are a JSON file, and you can share them across PCs through a sync folder of your choice, such as a OneDrive or Dropbox folder. Snapwell does not do the syncing. It reads and writes the file in that folder.
 - You can import and export settings.
 - The interface is available in Japanese, English and Chinese (Simplified and Traditional; Chinese from version 1.0.6), and follows the Windows display language by default. The settings window, tray menu and launcher follow the Windows light or dark theme.
-- On first launch, a setup in the settings window opens with a short intro animation and a welcome screen where you can throw a window. Then you decide the standard features, hotkeys and grid in turn. Click or press Esc to skip the intro. It is skipped on its own when Windows animation effects are off or Snapwell's reduce motion option is on.
-- The Feel page has an option to reduce motion. When it is on, or when Windows animation effects are off, windows move straight to their destination without animation.
+- On first launch, a setup in the settings window opens with a short intro animation and a welcome screen where you can throw a window. Then you decide the Windows features, hotkeys and grid in turn. Click or press Esc to skip the intro. It is skipped on its own when Windows Animation effects are off or Snapwell's Reduce motion option is on.
+- The Feel page has a Reduce motion option. When it is on, or when Windows Animation effects are off, windows move straight to their destination without animation.
 - By default, Snapwell does not check for updates. When you turn on automatic checks or click Check now, it checks GitHub Releases for new versions. Clicking Update and restart in the notice downloads the release package, verifies it against the update signature, replaces the files and starts the new version. Nothing is downloaded until you click, and if the new version cannot be confirmed to start, Snapwell rolls back to the previous one.
 - If you turned on Start as administrator, the first launch after an update does not run as administrator. It does from the next sign-in, or after you quit Snapwell and start it again.
 

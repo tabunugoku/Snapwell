@@ -116,15 +116,27 @@ public sealed class TextCatalogTests
 #endif
     }
 
-    /// <summary>英語だけ 1 を単数形にし、count の上書きを許さない。</summary>
+    /// <summary>英語は count == 1 だけ単数形を選び、日本語は 1 でも複数形のまま。件数の上書きは許さない。</summary>
     [Fact]
     public void PluralSelectsEnglishSingularAndInjectsCount()
     {
-        var english = TextCatalog.Load(UiLanguage.English);
-        Assert.Equal("Monitor: 1", english.Plural("Tray.Monitors", 1, ("count", 99)));
-        Assert.Equal("Monitors: 2", english.Plural("Tray.Monitors", 2));
-        Assert.Equal("Monitors: 0", english.Plural("Tray.Monitors", 0));
-        Assert.Equal("Monitors: -1", english.Plural("Tray.Monitors", -1));
+        // 単数と複数のテンプレートを変えておき、選ばれた側を文字列で区別する。
+        var entries = new Dictionary<string, string>
+        {
+            ["Item.One"] = "{count} item",
+            ["Item.Other"] = "{count} items",
+        };
+        var english = new TextCatalog(UiLanguage.English, entries, new Dictionary<string, string>());
+        Assert.Equal("1 item", english.Plural("Item", 1, ("count", 99)));
+        Assert.Equal("2 items", english.Plural("Item", 2));
+        Assert.Equal("0 items", english.Plural("Item", 0));
+        Assert.Equal("-1 items", english.Plural("Item", -1));
+
+        var japanese = new TextCatalog(UiLanguage.Japanese, entries, new Dictionary<string, string>());
+        Assert.Equal("1 items", japanese.Plural("Item", 1));
+
+        // 実カタログの確認。両方の書式が同じなので、言語ごとの文字列だけを確かめる。
+        Assert.Equal("Monitors: 1", TextCatalog.Load(UiLanguage.English).Plural("Tray.Monitors", 1));
         Assert.Equal("モニター構成: 1 画面", TextCatalog.Load(UiLanguage.Japanese).Plural("Tray.Monitors", 1));
     }
 

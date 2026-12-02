@@ -6,4 +6,8 @@
   <ItemGroup>
     <ProjectReference Include="../../src/Snapwell.Core/Snapwell.Core.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- Run をテストから呼ぶため、Core.Tests にだけ内部の型を見せる。 -->
+    <InternalsVisibleTo Include="Snapwell.Core.Tests" />
+  </ItemGroup>
 </Project>

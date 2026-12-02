@@ -12,7 +12,7 @@ Snapwell 是一款适用于 Windows 11 的窗口管理器。把窗口甩出去�
 
 [![Snapwell 视频的一个场景：甩出的窗口落入一个格](docs/images/film-throw-zh-hans.jpg)](https://tabunugoku.github.io/Snapwell/)
 
-视频配有音效和音乐。它不是应用的屏幕录制，而是用与 Snapwell 相同的物理模型驱动的界面模型（mockup）。在[主页](https://tabunugoku.github.io/Snapwell/)上，您可以亲自甩一甩窗口。
+视频配有音效和音乐。它不是应用的屏幕录制，而是用与 Snapwell 相同的物理模型驱动的模拟界面（mockup）。在[主页](https://tabunugoku.github.io/Snapwell/)上，您可以亲自甩一甩窗口。
 
 ## 特点
 
@@ -47,7 +47,7 @@ Snapwell 是一款适用于 Windows 11 的窗口管理器。把窗口甩出去�
 
 在启动器中还可以最多选择 9 个窗口，一并排列。
 
-[![4 × 3 网格上的启动器及预设（视频的一个场景，视频为界面模型）](docs/images/film-launcher-zh-hans.jpg)](https://tabunugoku.github.io/Snapwell/)
+[![4 × 3 网格上的启动器及预设（视频的一个场景，视频为模拟界面）](docs/images/film-launcher-zh-hans.jpg)](https://tabunugoku.github.io/Snapwell/)
 
 ### 排列
 
@@ -82,7 +82,7 @@ Snapwell 提供 4 种排列方式。
 | 排列当前显示器（网格） | Ctrl+Alt+A |
 | 横向并排、纵向堆叠、主窗口与堆叠 | Ctrl+Alt+Shift+H、V、M |
 | 排列所有显示器 | Ctrl+Alt+Shift+A |
-| 甩到下一个显示器 | Ctrl+Alt+PageUp、PageDown |
+| 甩到相邻的显示器 | Ctrl+Alt+PageUp、PageDown |
 | 暂停／恢复 | Ctrl+Alt+Pause |
 
 ![设置窗口的“快捷键”页](docs/images/settings-keys-zh-hans.png)
@@ -95,7 +95,7 @@ Snapwell 提供 4 种排列方式。
 
 Windows 内置的贴靠和贴靠布局会与 Snapwell 的窗口移动相互冲突，因此可以在设置窗口中关闭内置贴靠。另一个选项可将 Win + 方向键改为执行 Snapwell 的左、右、上、下半边操作。
 
-只有在您同意并在设置窗口中开启该选项后，Snapwell 才会更改 Windows 设置。更改前的原始值会保存在单独的文件中，并在您关闭该选项时、Snapwell 退出时，以及崩溃后下次启动时恢复。设置窗口中的“恢复 Windows 行为”按钮也能实现同样的效果。
+只有在您同意并在设置窗口中开启该选项后，Snapwell 才会更改 Windows 设置。更改前的原始值会保存在单独的文件中，并在您关闭该选项时、Snapwell 退出时，以及崩溃后下次启动时恢复。设置窗口中的“恢复 Windows 默认行为”按钮也能实现同样的效果。
 
 “登录时启动”同样在您开启之前不会注册，关闭后会移除注册。
 
@@ -161,10 +161,10 @@ dotnet publish src/Snapwell.Settings/Snapwell.Settings.csproj -c Release -r $rid
 | `src/Snapwell.App/` | 常驻托盘的应用本体、叠加层和启动器。 |
 | `src/Snapwell.Settings/` | 设置窗口（WinUI 3）。 |
 | `tests/` | xUnit 单元测试。 |
-| `docs/` | 设计、界面模型（mockup）以及需要在真机上检查的事项。 |
+| `docs/` | 设计、模拟界面（mockup）以及需要在真机上检查的事项。 |
 | `site/` | 主页（GitHub Pages）。 |
 
-设计见 [docs/DESIGN.md](docs/DESIGN.md)，界面模型是 [docs/mockups/snapwell.html](docs/mockups/snapwell.html)。发布步骤见 [docs/RELEASE.md](docs/RELEASE.md)，真机检查见 [docs/MANUAL_TEST.md](docs/MANUAL_TEST.md)。
+设计见 [docs/DESIGN.md](docs/DESIGN.md)，模拟界面是 [docs/mockups/snapwell.html](docs/mockups/snapwell.html)。发布步骤见 [docs/RELEASE.md](docs/RELEASE.md)，真机检查见 [docs/MANUAL_TEST.md](docs/MANUAL_TEST.md)。
 
 ## Code signing policy
 

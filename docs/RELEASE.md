@@ -8,13 +8,13 @@
 ## 出す手順
 1. `docs/MANUAL_TEST.md` の「実機未確認」を見て、出す版で確かめ終えるものを確かめる（ARM64 はこの PC、x64 は Prism または実機）
 2. main が CI で緑であることを確かめる
-3. `release/summary.json` の日本語・英語の要約を今回の変更点に書き換える。必要なら `minimumSupported` にサポートする最も古い版を入れる（指定しないときは `null`）。変更をコミットしてから、タグを打って push する: `git tag v<版> && git push origin v<版>`（版はタグから決まる。版を書いたファイルは無い）
+3. `release/summary.json` の 4 言語（日本語・英語・簡体字・繁体字）の要約を今回の変更点に書き換える。必要なら `minimumSupported` にサポートする最も古い版を入れる（指定しないときは `null`）。変更をコミットしてから、タグを打って push する: `git tag v<版> && git push origin v<版>`（版はタグから決まる。版を書いたファイルは無い）
 4. Actions の `Release` が終わると、下書きのリリースができる。zip を展開し、`Snapwell.Settings.exe` を x64（ARM64 PC ではエミュレーション）・ARM64 とも起動して確かめる（壊れた版を公開すると更新の案内が出るため、確かめるまで `--draft=false` にしない）。リリースノート（英語を表に、日本語を `<details>` で畳む）は `gh release edit <tag> --title "Snapwell <版>" --notes-file <ファイル>` で先に入れてから、`gh release edit <tag> --draft=false --latest` で公開する（順序を逆にすると自動生成の本文のまま公開される）。公開すると `pages.yml` が main で再実行され、ホームページの版が追従する
 5. 試すだけのときは、Actions の `Release` を `workflow_dispatch`（version を入力）で実行する。リリースは作らず、アーティファクトに zip が出る
 
 ## 更新の確認用ファイル
 
-タグによるリリースでは、両 RID の zip と `.sha256` に加えて `latest.json` と `latest.json.sig` を下書きに添付する。`latest.json` は版、UTC の生成時刻、日英の要約、リリースノートの URL、両 RID のダウンロード URL・SHA256・バイト数、任意の `minimumSupported` を含む。`release/summary.json` の文言は雛形なので、リリースのたびに書き換えてからタグを打つ。
+タグによるリリースでは、両 RID の zip と `.sha256` に加えて `latest.json` と `latest.json.sig` を下書きに添付する。`latest.json` は版、UTC の生成時刻、4 言語（日本語・英語・簡体字・繁体字）の要約、リリースノートの URL、両 RID のダウンロード URL・SHA256・バイト数、任意の `minimumSupported` を含む。`release/summary.json` の文言は雛形なので、リリースのたびに書き換えてからタグを打つ。`ManifestTool generate` は 4 言語のどれかが欠けていたり空白だけだったりすると失敗する。
 
 署名は JSON のバイト列そのものに対する ECDSA P-256・SHA-256 で、`latest.json.sig` は IEEE P1363 の 64 バイトを Base64 の 1 行にしたものとする。署名後に JSON の空白や改行も変更しない。この署名は更新情報用であり、exe のコード署名は別途必要になる。
 
