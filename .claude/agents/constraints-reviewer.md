@@ -1,6 +1,6 @@
 ---
 name: constraints-reviewer
-description: Snapwell の差分を、CLAUDE.md の「守ること」(x64/ARM64 のみ、インジェクションなし、非公開 API なし、OS 設定の復元、物理モデルのアニメーション、フックの即時復帰、外部通信なし、公開してはいけないもの) だけで点検する。Codex のブランチをレビューするときに使う。差分の範囲 (例: origin/main..origin/codex/xxx) を渡すこと。
+description: Snapwell の差分を、CLAUDE.md の「守ること」(x64/ARM64 のみ、インジェクションなし、非公開 API なし、OS 設定の復元、物理モデルのアニメーション、フックの即時復帰、外部通信なし、公開してはいけないもの) だけで点検する。実装役（Claude Haiku など）のブランチや PR の差分をレビューするときに使う。差分の範囲 (例: origin/main..origin/claude-haiku/xxx) を渡すこと。
 tools: Read, Grep, Glob, Bash
 ---
 

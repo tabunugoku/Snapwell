@@ -1,7 +1,7 @@
 # Snapwell
 
 ## 必ず守る: 返信の冒頭の呼び名（カナリア）
-Claude Code の返信は、1 通の例外もなく、先頭を `tabunugoku` で始める。短い答えでも付ける。消えたら長い会話でコンテキストが劣化しているしるしなので、利用者は新しい会話に切り替える。対象は利用者との会話だけで、実装役（Codex・Gemini）の出力、コミット計画の JSON、コミットメッセージ、PR、ファイルの中身には付けない。
+Neon（統括エージェント）の返信は、1 通の例外もなく、先頭を `tabunugoku` で始める。短い答えでも付ける。消えたら長い会話でコンテキストが劣化しているしるしなので、利用者は新しい会話に切り替える。対象は利用者との会話だけで、実装役（Claude Haiku）・レビュー役（GPT6.2 Sol）の出力、コミット計画の JSON、コミットメッセージ、PR、ファイルの中身には付けない。
 
 ## 引き継ぎ（HANDOFF.md）
 会話が長くなったとき、または前の作業をはっきり思い出せないと感じたときは、そう利用者に伝え、先に `HANDOFF.md`（リポジトリ直下。Git には入れない）に短い引き継ぎを書く。目的、終わったこと、残っていること、主なファイル、未解決の問い。新しい会話はこれを読んで続きから始める。
@@ -41,7 +41,7 @@ Windows 11 用のウィンドウマネージャー。画面のグリッド分割
 - テストは xUnit。Win32 に触る部分は、インターフェースを挟んで Core から切り離し、Core だけを単体テストする
 
 ## コードとコメントの書き方
-Codex、Gemini、Claude Code のどれが書いても、同じ見た目にそろえる。
+Neon、Claude Haiku、GPT6.2 Sol のどれが関わっても、同じ見た目にそろえる。
 
 - **整形**: `.editorconfig` に従う（4 スペース、file-scoped namespace、`nullable enable`）。`dotnet format --verify-no-changes` が通ること。1 行はおよそ 120 字まで
 - **名前**: 型・メソッドは PascalCase、ローカル変数は camelCase、private フィールドは `_camelCase`。物理の記号（`m`、`k`、`c`、`zeta`）は、式をそのまま写すところだけ短い名前を許す
@@ -61,7 +61,7 @@ Codex、Gemini、Claude Code のどれが書いても、同じ見た目にそろ
 - 1 項目 1 コミット。各コミットでビルド（両 RID）とテストが通る状態を保つ。main へのマージは、ユーザーが指示したときだけ
 - **リリースは、公開の前に、下書きの zip の `Snapwell.Settings.exe`（x64・ARM64）を起動して確かめる**。確かめるまで `--draft=false` にしない。壊れた版を公開したときは、同じ版番号を使い回さず、次の版で直すほうが安全（更新の案内が出るため）
 - 実機で確かめられないこと（フック、DWM、マルチモニター、スリープ復帰、ARM64 実機）は、`docs/MANUAL_TEST.md` に「実機未確認」のチェック項目として残す。このPCは ARM64 なので、ARM64 の実機確認はここでできる
-- 補助ツール（`.claude/`）: スキル `codex-prompt`（実装役に渡すプロンプトの作成）、サブエージェント `constraints-reviewer`（「守ること」だけの点検）、`codex/` に実装役の起動（Codex は `run-codex-exec.sh`、Gemini は `run-agy-exec.sh`）とコミット計画の適用のスクリプト（直したら `bash .claude/codex/check-scripts.sh` で回帰を確かめる）、`tools/launch-with-dbg.ps1`（exe を起動してデバッグ出力を表示する。XAML の解析失敗の原因のキーが分かる）
+- 補助ツール（`.claude/`）: スキル `codex-prompt`（実装役 Claude Haiku に渡す実装プロンプトの作成）、サブエージェント `constraints-reviewer`（「守ること」だけの点検）、`.claude/codex/` に起動スクリプト（Claude Haiku 実装 `run-haiku-exec.sh`、GPT6.2 Sol 敵対的レビュー `run-codex-review.sh`、予備の `run-codex-exec.sh`・`run-agy-exec.sh`）とコミット計画適用 `apply-commit-plan.mjs`（直したら `bash .claude/codex/check-scripts.sh` で回帰を確かめる）、`.claude/tools/launch-with-dbg.ps1`（exe を起動してデバッグ出力を表示する。XAML の解析失敗の原因のキーが分かる）
 
-## 実装役（Codex・Gemini）との分担
-実装役の割り当て、`/codex-prompt`、PR を作るときは `.claude/guides/implementers.md` を読む。
+## 体制と分担（Neon・Claude Haiku・GPT6.2 Sol）
+設計・指示・スキル選択・品質管理は Neon、実装は Claude Haiku、敵対的レビューは GPT6.2 Sol が担う（2026 年 12 月中旬の ChatGPT 契約終了後は Neon がレビューを引き継ぐ）。詳細は `.claude/guides/implementers.md` を読む。
