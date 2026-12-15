@@ -1,53 +1,71 @@
-# 体制と分担（Neon・Claude Haiku・GPT6.2 Sol）
+# 体制と分担（Neon 統括・異プロバイダ分離ハイブリッド体制）
 
 CLAUDE.md の「体制と分担」から詳細を移した。実装役の割り当て、`/codex-prompt`、PR を作るときに読む。
-旧体制（Opus 5.5 統括・Codex 実装・Gemini 補助）から移行した。旧体制のスクリプトは予備として残す。
 
-実装役は CLAUDE.md の「守ること」と「コードとコメントの書き方」を読む（Claude Haiku は作業フォルダの CLAUDE.md を Claude Code が読む。`run-codex-exec.sh` と `run-codex-review.sh` は `project_doc_fallback_filenames` で CLAUDE.md を読ませる）。
+## 不変ルール
 
-## 役割分担
+- 実装と敵対的レビューは必ず**別プロバイダ**（Google ⇔ OpenAI。2027/1/1 までは Anthropic も含む）の独立ワーカーで分離する。
+- 実装役は CLAUDE.md の「守ること」と「コードとコメントの書き方」を読む（Claude Code は作業フォルダの CLAUDE.md を読む。`run-codex-exec.sh` と `run-codex-review.sh` は `project_doc_fallback_filenames` で CLAUDE.md を読ませる）。
 
-- **Neon（Gemini 4 Neon）**: 統括。設計、モックアップ判断、適切なスキルの選択、他エージェントへの指示（プロンプト）の作成、ビルド・テスト・format・実機確認の統括、コミット、PR、リリース。
-- **Claude Haiku（`claude-haiku-5-5`）**: 実装役。Neon から渡されたプロンプトの範囲で実装・単体テスト作成・ビルド確認を行う。コミット・push はしない。
-- **GPT6.2 Sol（`gpt-6.2-sol`）**: 敵対的レビュー役。実装とは別系統のモデルとして差分を敵対的に点検する。指摘ごとに「マージを止めるもの（ブロッカー）」と「後回しでよいもの」を分ける。あわせて `constraints-reviewer` の観点で CLAUDE.md の「守ること」を点検する（`constraints-reviewer` 自体は Claude のサブエージェント）。
-- **ChatGPT 契約終了後の移行（2026 年 12 月中旬〜）**: ChatGPT の契約が無効になり次第、`codex` の呼び出しをやめる。敵対的レビューは **Neon が引き継ぐ**。実装役 Claude Haiku とは別モデルとしての独立性を保つため、Neon が実装の差分を読むときは、実装の経緯を前提にせず、CLAUDE.md の「守ること」と受け入れ条件から点検する。
+## 統括（固定）
+
+- **Neon**（`antigravity` / `gemini-4-neon`、`high`）: 設計、モックアップ判断、スキル選択、指示プロンプトの作成、ビルド・テスト・format・実機確認の統括、コミット、PR、リリース。
+
+## Phase 1（2027/1/1 まで: 3 プロバイダ移行・Claude Pro 残枠活用期）
+
+- **通常実装**: `claude` / `claude-sonnet-5-5`（軽微は `claude-haiku-5-5`、難所は `claude-opus-5-5`）。
+- **高難度実装・移行リハーサル**: `codex` / `gpt-6.2-sol`（`medium`）〜 `gpt-6.3-astra`（`medium`）。
+- **敵対的レビュー（`constraints-reviewer` の観点を含む）**:
+  - Claude 実装時 → `codex` / `gpt-6.2-sol`（`high`）または `gpt-6.3-astra`（`high`）。
+  - Codex 実装時 → `antigravity` / `gemini-4-neon`（独立ワーカー）または `claude` / `claude-fable-5-2`。
+
+## Phase 2（2027/1/2 以後: 恒久体制 — Google Antigravity ＋ OpenAI Codex ハイブリッド 2 レーン制）
+
+2027/1/2 の Claude Pro 解約により、`claude` CLI（`--agent claude`）の呼び出しを終了する。
+
+- **標準レーン（クォータ温存型）**: 文言・i18n・テスト追加・Dependabot・中規模の UI/Core 修正。
+  - 実装: `antigravity` / `gemini-4-hydrogen`（または `gemini-4-carbon`）。
+  - 敵対的レビュー: `codex` / `gpt-6.2-sol`（`high`）。
+- **高難度レーン（実装力優先型）**: Win32 API・DPI・マルチモニター復元・NativeAOT・難解なバグ。
+  - 実装: `codex` / `gpt-6.2-sol`（`medium`）〜 `gpt-6.3-astra`（`medium`〜`high`）。超軽微は `gpt-6-luna`。
+  - 敵対的レビュー: `antigravity` / `gemini-4-neon`（`high`〜`xhigh` の独立ワーカー）。
+- **リリース前・重要設計の追加検算**: `codex` / `gpt-6.3-astra`（`high`）。視覚・UI の目視補助に `gpt-6.1-terra`。第 3 の視点が必要な重要判断に限り、Antigravity 枠経由の `claude-opus-5-5` を予備カードとして使ってよい（常用しない）。
 
 ## 呼び出し方法（2 通り）
 
-- **Orca オーケストレーション（既定）**: `orca orchestration worker-start --environment local` で起動する。実装役は `--agent claude --model claude-haiku-5-5`、敵対的レビュー役は `--agent codex --model gpt-6.2-sol`。完了通知（`worker_done`）を待ち、ポーリングしない。
-- **ヘッドレス CLI（`.claude/codex/`）**: コミット計画 JSON による自動分割コミットなどを使いたいときに使う。
-  - 実装: `.claude/codex/run-haiku-exec.sh <worktree> <prompt.md> <出力フォルダ> [model]`（既定の model は `claude-haiku-5-5`）
-  - 敵対的レビュー: `.claude/codex/run-codex-review.sh <worktree> <base-ref> <出力フォルダ> [focus.md] [effort]`（read-only）
+- **Orca オーケストレーション（既定・主経路）**: `orca orchestration worker-start --environment local --agent <agent> --model <model> --spec-file <prompt.md> --worktree path:<作業フォルダ>`。完了通知（`worker_done`）を待ち、ポーリングしない。
+- **ヘッドレス CLI（`.claude/codex/`、予備）**: コミット計画 JSON による自動分割コミットなどが要るときに使う。
+  - 敵対的レビュー: `.claude/codex/run-codex-review.sh <worktree> <base-ref> <出力フォルダ> [focus.md] [effort]`（read-only。Codex 以外が実装した差分に対する予備のレビュー用。Codex 実装の差分には使わない）
   - コミット: `node .claude/codex/apply-commit-plan.mjs <worktree> <出力フォルダ>/last.json`（既定の Co-Authored-By は統括 Neon の行。`CO_AUTHOR` で変えられ、`none` でなし）
-  - `run-codex-exec.sh`・`run-agy-exec.sh` は旧体制互換・予備として残す。
+  - `run-codex-exec.sh`・`run-agy-exec.sh` も予備として残す。
+  - **`run-haiku-exec.sh` の整理方針**: 2027/1/1 までの移行期だけ残し、2027/1/2 の Claude Pro 解約後に削除する（`check-scripts.sh` の該当テストもあわせて削除）。
 
 ## 料金・認証
 
-Claude・ChatGPT・Google のサブスクリプションの枠で動かす。API キー課金は使わない（`ANTHROPIC_API_KEY`・`OPENAI_API_KEY`・`GEMINI_API_KEY` は使わない）。Claude Code のログイン、`codex login`（ChatGPT のログイン）、agy の Google アカウントのログインを使う。
+サブスクリプションの枠だけを使う。API キー課金は使わない（`ANTHROPIC_API_KEY`・`OPENAI_API_KEY`・`GEMINI_API_KEY` は使わない）。2027/1/2 以後は Google（`agy`）と ChatGPT（`codex login`）の 2 契約で運用する。
 
 ## 制限・障害時の扱い
 
-- **Claude Haiku が利用制限などで動かないとき**: 自動で別のモデルに切り替えない。ユーザーに、制限のリセットを待つか、Neon で代替実装するかを確認する。Neon で実装したときは、PR の説明に「実装役の制限のため Neon が実装」と明記する。
-- **GPT6.2 Sol が契約終了前に制限で使えないとき**: 制限の解除を待つか、Neon によるレビューに切り替えるかを Neon が判断する。制限の解除時刻が出力にあれば、それも見る。契約終了後は、自動で Neon が敵対的レビューを行う。
-- 両方とも使えないときは、ユーザーに、開発を止めて制限のリセットを待つか、Neon で続けるかを確認する。確認するときは、止まった作業、制限が解ける時刻（出力にあれば）、残りの項目を示す。
-- **Neon が実装した作業の独立確認**: 実装も確認も Neon が行うと、同じ目で見てしまう。そのため、ユーザーの確認を受けるか、テストと `constraints-reviewer` の点検（CLAUDE.md の「守ること」）を徹底し、PR の説明にどちらで確認したかを書く。
+- 片方のプロバイダが利用制限に達したときは、標準レーンと高難度レーンを入れ替えて、異プロバイダの分離を保ったまま続けてよい。
+- 両方とも使えないとき、または Neon が代わりに実装するときは、ユーザーに確認し、PR の説明に明記する。止まった作業、制限が解ける時刻（出力にあれば）、残りの項目を示して確認する。
+- **Neon が実装した作業の独立確認**: 実装も確認も Neon が行うと、同じ目で見てしまう。必ず別プロバイダ（Codex）の独立レビューを受ける。制限などで別プロバイダのレビューがすぐ実行できないときは、ユーザーへ状況と解除予定時刻（出力にあれば）を共有し、独立レビューが終わるまでマージを保留する。
 
 ## 標準フロー
 
 1. 要件の確認・設計・使用するスキルの選定（Neon）。`docs/DESIGN.md`、必要ならモックアップを読む。
-2. ブランチ／worktree の準備と `dotnet restore`。`git worktree add ../Snapwell-wt/<名前> -b claude-haiku/<名前> origin/main` で作業フォルダを作り、そこで `dotnet restore` をしておく（`-r` は付けない。`Directory.Build.props` の `RuntimeIdentifiers` で x64 と ARM64 の両方を復元する）。実装役は `dotnet restore` を実行しない。
+2. 作業フォルダの準備。`git worktree add ../Snapwell-wt/<名前> -b <系統>/<名前> origin/main` で作る。復元は、ワーカーを起動する前に完了させる。Orca の既定は `scripts.setup`（`orca.yaml`）の完了を待たずにエージェントを起動するので、Orca 側で setup 完了待ちの設定を有効にするか、起動前に `dotnet restore Snapwell.sln` の完了を確かめる。`orca.yaml` が無い旧ブランチや、手動で作った worktree では、手動で `dotnet restore Snapwell.sln` を実行する。`-r` は付けない。`Directory.Build.props` の `RuntimeIdentifiers` で x64 と ARM64 の両方を復元する。実装役は `dotnet restore` を実行しない。
 3. 実装指示プロンプトの作成（`.claude/skills/codex-prompt/SKILL.md` に従う）。項目ごとに触ってよいファイルを決め、項目の間でファイルを重ねない。各項目に受け入れ条件（テストで確かめる形）と競合・境界の観点を書き、最後の応答をコミット計画の JSON にさせる。
-4. 実装依頼。Orca ワーカーなら `orca orchestration worker-start --environment local --agent claude --model claude-haiku-5-5 --spec-file <prompt.md> --worktree path:<作業フォルダ>` で起動し、完了通知（`worker_done`）を待つ。ヘッドレスなら `.claude/codex/run-haiku-exec.sh <worktree> <prompt.md> <出力フォルダ>` を Bash の `run_in_background` で起動する（統括 Neon が使う）。
-5. Neon が差分を確認し、ローカルで `src/Snapwell.App` と `src/Snapwell.Settings` を、変更箇所にかかわらず必ず `win-x64`・`win-arm64` の両方でビルドし（`--no-restore`）、`dotnet test --no-restore`、`dotnet format --verify-no-changes --no-restore` を通す。WinUI の XAML を変えたときは、PR の前に実際に起動して画面が開くことを確かめる。
-6. 1 項目 1 コミットでコミットする（`apply-commit-plan.mjs` で項目ごとに当てる。先に `--dry-run` で確かめる。手で分けるときも項目ごとに）。push して PR を作る。
-7. GPT6.2 Sol による敵対的レビュー（Orca の `--agent codex --model gpt-6.2-sol`、またはヘッドレスの `run-codex-review.sh`）と、`constraints-reviewer` による点検。フォーカスの文に「指摘ごとに、マージを止めるものか後回しでよいものかを書く」を入れる。実装役と別のモデルに見せるため、実装した本人（Claude Haiku）のレビューは行わない。ChatGPT の契約終了後（2026 年 12 月中旬〜）は、Orca の codex と `run-codex-review.sh` を呼ばず、Neon が差分を読んで同じ観点で点検する。
-8. マージを止める指摘だけを直す（やり取りは 2 往復まで。原則としてその作業を実装した Claude Haiku に戻す）。後回しの指摘は `docs/MANUAL_TEST.md` か、次の作業の候補に回す。採否の最後の判断は Neon が行う。
+4. 実装依頼。上の「呼び出し方法」で、レーンに合ったエージェントとモデルを選んで起動し、完了通知（`worker_done`）を待つ。
+5. Neon が差分を確認し、`powershell -ExecutionPolicy Bypass -File tools/verify.ps1` を通す（App と Settings の両 RID の Release ビルド、`dotnet test`、`dotnet format --verify-no-changes`）。WinUI の XAML を変えたときは、PR の前に実際に起動して画面が開くことを確かめる。
+6. Neon が 1 項目 1 コミットでコミットする（`apply-commit-plan.mjs` を使うときは先に `--dry-run` で確かめる）。push して PR を作る。
+7. 実装と別プロバイダの独立レビューワーカーに、敵対的レビューとあわせて `.claude/agents/constraints-reviewer.md` の観点 1〜9 を点検させる（Claude のサブエージェントには頼らない）。フォーカスの文に「指摘ごとに、マージを止めるもの（ブロッカー）か後回しでよいものかを書く」を入れる。実装した本人のモデルによるレビューは行わない。
+8. ブロッカーの指摘だけを直す（やり取りは 2 往復まで。原則として実装したワーカーに戻す）。後回しの指摘は `docs/MANUAL_TEST.md` か、次の作業の候補に回す。採否の最後の判断は Neon が行う。
 9. main へのマージ（ユーザーが指示したときだけ）→ worktree とブランチを消す。
 
 ## 守ること（作業の進め方）
 
 - **コミットと push は Neon が行う**。実装役にはコミットと push を禁じる。
-- **禁止の担保（経路ごとの違い）**: Orca ワーカー（`worker-start`）には `--disallowedTools` を渡せないので、プロンプトで「コミット・push・git 全般・gh・PowerShell を使わない」と明記する。ヘッドレスの `run-haiku-exec.sh` は `--disallowedTools` で `Bash(git *)`・`Bash(gh *)`・`Bash(node .claude/codex/apply-commit-plan*)`・`PowerShell` を禁じるが、`claude -p` はユーザー設定（`~/.claude/settings.json` など）も読み込むため、そこに足された許可で上書きされうる。
+- **禁止の担保**: Orca ワーカー（`worker-start`）には `--disallowedTools` を渡せないので、プロンプトで「コミット・push・git 全般・gh・PowerShell を使わない」と明記する。ヘッドレスの `run-haiku-exec.sh` は `--disallowedTools` で `Bash(git *)`・`Bash(gh *)`・`Bash(node .claude/codex/apply-commit-plan*)`・`PowerShell` を禁じるが、`claude -p` はユーザー設定（`~/.claude/settings.json` など）も読み込むため、そこに足された許可で上書きされうる。
 - **OS の守りは無い**: Windows ネイティブの Claude Code には OS レベルのサンドボックスが無い。そのため、どちらの経路でも担保は「プロンプトでの明示禁止」「リポジトリの `.claude/settings.json` の最小許可（`dotnet build`・`dotnet test`・`dotnet format` だけ）」「実行後の Neon の確認」の 3 つで行う。実行後は Neon が `git status --short`・`git diff --stat`・`git log --oneline -3` を見て、コミット・ブランチの変更・意図しない編集が無いことを確かめる。
 - **並行作業は触るファイルが重ならないものだけ**。作業ごとに別の worktree とブランチにする。完了の通知を受けてから次へ進む。
 - **後片付け**: 起動のスクリプトは、終わったあとに worktree を参照するプロセスの数（`leftover=`）を出す。0 でなければ、その worktree を参照するプロセスだけを止める（dotnet のビルドサーバー `VBCSCompiler` や `MSBuild` が残りやすい）。
