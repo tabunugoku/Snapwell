@@ -5,6 +5,12 @@
 <h1 align="center">Snapwell</h1>
 
 <p align="center">
+  <a href="https://github.com/tabunugoku/Snapwell/releases/latest"><img src="https://img.shields.io/github/v/release/tabunugoku/Snapwell" alt="最新リリースのバージョン"></a>
+  <a href="https://github.com/tabunugoku/Snapwell/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/tabunugoku/Snapwell/ci.yml?branch=main&amp;label=CI" alt="CI のビルド状態"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/tabunugoku/Snapwell" alt="ライセンス: MIT"></a>
+</p>
+
+<p align="center">
   <a href="README.md">English</a> | <strong>日本語</strong> | <a href="README.zh-Hans.md">简体中文</a> | <a href="README.zh-Hant.md">繁體中文</a>
 </p>
 
