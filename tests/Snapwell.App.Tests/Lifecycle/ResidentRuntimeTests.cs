@@ -643,9 +643,12 @@ public sealed class ResidentRuntimeTests
         internal ManualResetEventSlim Entered { get; } = new(false);
         internal ManualResetEventSlim Continue { get; } = new(false);
         internal Thread? Worker;
+        // .NET 10 では終了したスレッドの IsThreadPoolThread が例外になるため、実行中に控える。
+        private bool _workerOnPool;
         public bool Restore(nint handle)
         {
             Worker = Thread.CurrentThread;
+            _workerOnPool = Thread.CurrentThread.IsThreadPoolThread;
             Entered.Set();
             Continue.Wait();
             inspector.Window = inspector.Window with { IsMaximized = false };
@@ -661,9 +664,9 @@ public sealed class ResidentRuntimeTests
         public void Dispose()
         {
             Continue.Set();
-            if (Worker is { IsThreadPoolThread: false } thread)
+            if (!_workerOnPool)
             {
-                thread.Join(TimeSpan.FromSeconds(5));
+                Worker?.Join(TimeSpan.FromSeconds(5));
             }
         }
     }

@@ -354,6 +354,8 @@ public sealed class HotkeyTests
         internal ConcurrentQueue<MotionRequest> Requests { get; } = new();
         internal HotkeyCommandExecutor Executor { get; }
         internal Thread? RestoreThread;
+        // .NET 10 では終了したスレッドの IsThreadPoolThread が例外になるため、実行中に控える。
+        private bool _restoredOnPool;
         internal nint Foreground = 1;
         internal bool Enabled = true;
         internal int Toggles;
@@ -384,6 +386,7 @@ public sealed class HotkeyTests
         {
             Interlocked.Increment(ref RestoreCalls);
             RestoreThread = Thread.CurrentThread;
+            _restoredOnPool = Thread.CurrentThread.IsThreadPoolThread;
             Entered.Set();
             _continue.Wait();
             Interlocked.Exchange(ref _restored, 1);
@@ -416,9 +419,9 @@ public sealed class HotkeyTests
         {
             Executor.Stop();
             _continue.Set();
-            if (RestoreThread is { IsThreadPoolThread: false } thread)
+            if (!_restoredOnPool)
             {
-                thread.Join(TimeSpan.FromSeconds(5));
+                RestoreThread?.Join(TimeSpan.FromSeconds(5));
             }
         }
     }

@@ -2,7 +2,7 @@
 
   <!-- 実際の OS の設定・フック・ウィンドウには触れない。Win32 の部分はフェイクで確かめる -->
   <PropertyGroup>
-    <TargetFramework>net9.0-windows</TargetFramework>
+    <TargetFramework>net10.0-windows</TargetFramework>
     <IsPackable>false</IsPackable>
     <IsTestProject>true</IsTestProject>
   </PropertyGroup>
