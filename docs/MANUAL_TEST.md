@@ -149,6 +149,15 @@ OS の設定を変える項目 (「設定を変える」と書いたもの) は�
 - [ ] マルチモニター、スリープからの復帰 (実機未確認)
 - [ ] 代理描画で、ブラウザ・Office・Electron のアプリを隠して戻したときのちらつきと副作用 (SPIKES。実機未確認)
 - [ ] 120 Hz 以上のディスプレイでの `DwmFlush` の間隔 (SPIKES。実機未確認)
+- [ ] .NET 10 LTS へ移行した `win-x64` の NativeAOT の出荷物を x64 の実機で起動し、本体の常駐・ホットキー・ドラッグの吸着・トレイと、設定画面の各ページが移行前と同じように動く (実機未確認)
+
+## Settings: 自己診断 (`Snapwell.Settings.exe --smoke-test`)
+
+publish した出荷物を `powershell -ExecutionPolicy Bypass -File tools/smoke-test-settings.ps1 -ExePath <Snapwell.Settings.exe のパス>` で確かめる（`tools/verify.ps1 -SmokeTestExe <パス>` でも呼べる）。全ページを順に開き、完了の行 `smoke test passed: pages=…` を出して終了コード 0 で閉じれば成功。利用者の設定ファイルと更新の結果は読み書きせず、`%TEMP%\Snapwell-smoke-…` に書いた既定値で開いて、終了時に消す（強制終了では残る）。開くのは OS の表示言語といまのテーマ、既定値の内容（ルールは 0 件）だけで、ダイアログ・初回セットアップ・終了確認の画面は対象にならない。
+
+- [ ] x64 の実機で、`win-x64` の NativeAOT の出荷物が自己診断に成功する (実機未確認)
+- [ ] ARM64 の実機で、`win-arm64` の NativeAOT の出荷物が自己診断に成功し、`settings.json`・`device.json`・Run の値が変わらない。通常の設定画面を開いたままでも成功し、開いていた画面はそのまま残る (実機未確認)
+- [ ] ダークとライトのそれぞれで自己診断に成功する (実機未確認)
 
 ## Settings: 設定画面 (src/Snapwell.Settings) — 設定ファイルを書く
 
