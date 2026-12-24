@@ -1,0 +1,9 @@
+{
+  "$schema": "https://aka.ms/CsWin32.schema.json",
+  "public": false,
+  "allowMarshaling": false,
+  "className": "PInvoke",
+  "comInterop": {
+    "preserveSigMethods": [ "ID3D11DeviceContext.GetData" ]
+  }
+}
