@@ -16,18 +16,28 @@ Skip dotnet test.
 
 .PARAMETER SkipFormat
 Skip dotnet format.
+
+.PARAMETER SmokeTestExe
+Path to a Snapwell.Settings.exe. When given, run tools/smoke-test-settings.ps1 against it last.
+It is not built here: pass a published (or built) executable.
 #>
 [CmdletBinding()]
 param(
     [switch]$Restore,
     [switch]$SkipTests,
-    [switch]$SkipFormat
+    [switch]$SkipFormat,
+    [string]$SmokeTestExe
 )
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
 $RepoRoot = Split-Path -Parent $PSScriptRoot
+
+# Make a relative path absolute before Push-Location changes what it means.
+if ($SmokeTestExe) {
+    $SmokeTestExe = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($SmokeTestExe)
+}
 
 # Run one dotnet command, print it with the elapsed time, and stop on the first failure.
 function Invoke-Step {
@@ -82,6 +92,15 @@ try {
 
     if (-not $SkipFormat) {
         Invoke-Step 'Format check' @('format', 'Snapwell.sln', '--verify-no-changes', '--no-restore')
+    }
+
+    if ($SmokeTestExe) {
+        Write-Host ''
+        Write-Host '==> Smoke test (Settings)'
+        & (Join-Path $PSScriptRoot 'smoke-test-settings.ps1') -ExePath $SmokeTestExe
+        if ($LASTEXITCODE -ne 0) {
+            exit $LASTEXITCODE
+        }
     }
 
     $total.Stop()

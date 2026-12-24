@@ -41,8 +41,9 @@ public sealed partial class GeneralPage
     private Task<UpdateStartupResult>? _updateInstallTask;
     private AppWindow? _updateWindow;
     private bool _updateClosePending;
+    // 端末状態と同じフォルダーの下に置く。自己診断で保存場所を差し替えると、結果の読み取りと削除も移る。
     private static string UpdateRoot => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Snapwell", "update");
+        Path.GetDirectoryName(SettingsStores.DevicePath())!, "update");
     private static string UpdatePending => Path.Combine(UpdateRoot, "pending");
 
     private static bool IsAnotherUpdateRunning()

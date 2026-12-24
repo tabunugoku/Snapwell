@@ -198,13 +198,26 @@ public static class SettingsStores
             DeviceState.CurrentSchemaVersion, DeviceState.Migrate);
     }
 
+    // 自己診断のプロセスだけが設定する。null なら利用者のフォルダーを使う。
+    private static string? _isolationRoot;
+
+    /// <summary>このプロセスの既定の保存場所を root の下へ移し、利用者のファイルに触れないようにする。</summary>
+    public static void Isolate(string root) => _isolationRoot = Path.GetFullPath(root);
+
     /// <summary>ポータブル設定の既定のパス。</summary>
-    public static string PortablePath() => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Snapwell", "settings.json");
+    public static string PortablePath() => PortablePath(_isolationRoot);
 
     /// <summary>端末状態の既定のパス。</summary>
-    public static string DevicePath() => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Snapwell", "device.json");
+    public static string DevicePath() => DevicePath(_isolationRoot);
+
+    internal static string PortablePath(string? isolationRoot) => Path.Combine(
+        DataFolder(isolationRoot, Environment.SpecialFolder.ApplicationData, "Roaming"), "Snapwell", "settings.json");
+
+    internal static string DevicePath(string? isolationRoot) => Path.Combine(
+        DataFolder(isolationRoot, Environment.SpecialFolder.LocalApplicationData, "Local"), "Snapwell", "device.json");
+
+    private static string DataFolder(string? isolationRoot, Environment.SpecialFolder folder, string isolatedName) =>
+        isolationRoot is null ? Environment.GetFolderPath(folder) : Path.Combine(isolationRoot, isolatedName);
 }
 
 [JsonSourceGenerationOptions(WriteIndented = true, UseStringEnumConverter = true)]

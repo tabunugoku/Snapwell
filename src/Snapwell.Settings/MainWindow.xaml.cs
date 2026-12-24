@@ -16,13 +16,18 @@ namespace Snapwell.Settings;
 public sealed partial class MainWindow : Window
 {
     private readonly SettingsSession _session = new();
+    private readonly bool _smokeTest;
     private bool _initialSizeSet;
     private bool _allowClose;
     private bool _closeDialogOpen;
 
-    /// <summary>XAML の要素を組み立てる。</summary>
-    public MainWindow()
+    /// <summary>自己診断で最後に開いたページの名前。</summary>
+    internal string? SmokeTestPage { get; private set; }
+
+    /// <summary>XAML の要素を組み立てる。自己診断では、全ページを開いてから自分で閉じる。</summary>
+    public MainWindow(bool smokeTest = false)
     {
+        _smokeTest = smokeTest;
         InitializeComponent();
         var version = DisplayVersion.Format(typeof(MainWindow).Assembly
             .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion);
@@ -34,7 +39,8 @@ public sealed partial class MainWindow : Window
         GitHubLink.RegisterPropertyChangedCallback(Control.FocusStateProperty, (_, _) =>
             GitHubKeyboardFocusOutline.Visibility = GitHubLink.FocusState == FocusState.Keyboard
                 ? Visibility.Visible : Visibility.Collapsed);
-        Title = UiText.Current.Get("Window.SettingsTitle");
+        // 通常の二重起動が自己診断の窓を前面に出さないよう、検索に使われる題名を避ける。
+        Title = smokeTest ? "Snapwell smoke test" : UiText.Current.Get("Window.SettingsTitle");
         Root.Language = UiText.Current.Language.ToTag();
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(TitleBar);
@@ -106,6 +112,47 @@ public sealed partial class MainWindow : Window
         AppWindow.Resize(new SizeInt32(Math.Min((int)(1060 * scale), workArea.Width),
             Math.Min((int)(780 * scale), workArea.Height)));
         MinimumWindowSize.Apply(WinRT.Interop.WindowNative.GetWindowHandle(this), 900, 560);
+        if (_smokeTest)
+        {
+            DispatcherQueue.TryEnqueue(RunSmokeTest);
+        }
+    }
+
+    // XAML の読み込み・バインド・レイアウトの例外を見つけるため、全ページを順に開く。保存も OS 設定の変更もしない。
+    private async void RunSmokeTest()
+    {
+        try
+        {
+            var pages = Navigation.MenuItems.OfType<NavigationViewItem>().ToArray();
+            foreach (var item in pages)
+            {
+                SmokeTestPage = item.Tag as string;
+                Console.Error.WriteLine($"smoke test: showing {SmokeTestPage}");
+                ShowPage(item);
+                Root.UpdateLayout();
+                // Loaded と、その中で始まるファイルの読み取りに順番を回してから、次のページへ進む。
+                await Task.Delay(500);
+                if (PageHost.Content is not FrameworkElement { IsLoaded: true })
+                {
+                    throw new InvalidOperationException("The page was not loaded.");
+                }
+
+                Root.UpdateLayout();
+            }
+
+            // 検証スクリプトは、引数を無視して終了コード 0 で終わる exe と区別するため、この行を求める。
+            Console.Error.WriteLine($"smoke test passed: pages={pages.Length}");
+            Environment.ExitCode = 0;
+        }
+        catch (Exception exception)
+        {
+            App.ReportSmokeTestFailure(SmokeTestPage, exception);
+            Environment.ExitCode = 1;
+        }
+
+        // 編集中の値があっても確認を出さず、保存せずに閉じる。
+        _allowClose = true;
+        Close();
     }
 
     private void Navigation_SelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
