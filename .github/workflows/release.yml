@@ -60,6 +60,9 @@ jobs:
         run: |
           $name = "Snapwell-${{ steps.ver.outputs.version }}-${{ matrix.rid }}"
           Get-ChildItem out/${{ matrix.rid }} -Filter *.pdb | Remove-Item
+          # 対応しない言語の .mui (Windows App SDK の言語リソース) を配布物から除く
+          pwsh -File tools/prune-publish-mui.ps1 -PublishDir "out/${{ matrix.rid }}"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Copy-Item LICENSE, THIRD_PARTY_NOTICES.md out/${{ matrix.rid }} -ErrorAction SilentlyContinue
           Compress-Archive -Path out/${{ matrix.rid }}/* -DestinationPath "$name.zip"
           (Get-FileHash "$name.zip" -Algorithm SHA256).Hash.ToLower() + "  $name.zip" | Out-File "$name.zip.sha256" -Encoding ascii
