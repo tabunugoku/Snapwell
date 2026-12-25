@@ -2,7 +2,7 @@
 
   <!-- Win32 との接続。フック、ウィンドウの列挙と移動、モニター、DWM、標準スナップの制御 -->
   <PropertyGroup>
-    <TargetFramework>net9.0-windows</TargetFramework>
+    <TargetFramework>net10.0-windows</TargetFramework>
     <RootNamespace>Snapwell.Platform</RootNamespace>
     <IsAotCompatible>true</IsAotCompatible>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>

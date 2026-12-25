@@ -3,7 +3,7 @@
   <!-- 常駐する本体。トレイ、起動と終了の手順、ドラッグの吸着、ホットキーの配線。出荷は NativeAOT で x64 と ARM64 -->
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <TargetFramework>net9.0-windows</TargetFramework>
+    <TargetFramework>net10.0-windows</TargetFramework>
     <RootNamespace>Snapwell.App</RootNamespace>
     <AssemblyName>Snapwell</AssemblyName>
     <ApplicationManifest>app.manifest</ApplicationManifest>
