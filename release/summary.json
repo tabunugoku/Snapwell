@@ -1,9 +1,9 @@
 {
   "summary": {
-    "ja": "英語・中国語（簡体字・繁体字）の画面文言と用語を見直し、更新の要約を中国語でも表示できるようにしました。Windows App SDK などの依存パッケージも更新しています。",
-    "en": "Refined the English and Chinese (Simplified and Traditional) interface wording and terminology, and added Chinese update summaries. Also updated dependencies including the Windows App SDK.",
-    "zh-Hans": "校对了英文与中文（简体、繁体）的界面文案和术语，并支持以中文显示更新摘要。同时更新了 Windows App SDK 等依赖包。",
-    "zh-Hant": "校對了英文與中文（簡體、繁體）的介面文案與術語，並支援以中文顯示更新摘要。同時更新了 Windows App SDK 等相依套件。"
+    "ja": "区画プレビュー・予測線・ランチャーを DirectComposition と Direct2D で描画するようにし、表示の高速化とメモリ削減を行いました。更新通信の WinHTTP 化と不要言語リソース除外で配布 zip を軽量化し、設定画面にはサイドバーの開閉と物理アニメーションを追加しています（.NET 10 LTS 移行）。",
+    "en": "Switched zone previews, prediction lines, and the launcher to DirectComposition and Direct2D for faster rendering and lower memory usage. Reduced portable zip size via WinHTTP updates and language resource pruning, added a collapsible icon-rail sidebar and physics-driven animations to settings, and migrated to .NET 10 LTS.",
+    "zh-Hans": "将区域预览、预测线与启动器切换为 DirectComposition 与 Direct2D 渲染，提升显示速度并降低内存占用。通过 WinHTTP 更新通信与精简语言资源减小了便携 zip 体积，并在设置界面新增可折叠图标侧边栏与物理模型动画（同时迁移至 .NET 10 LTS）。",
+    "zh-Hant": "將區域預覽、預測線與啟動器切換為 DirectComposition 與 Direct2D 繪製，提升顯示速度並降低記憶體佔用。透過 WinHTTP 更新通訊與精簡語言資源縮小了可攜式 zip 體積，並在設定畫面新增可收合圖示側邊欄與物理模型動畫（同時遷移至 .NET 10 LTS）。"
   },
   "minimumSupported": null
 }
