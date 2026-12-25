@@ -6,6 +6,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Snapwell.Core.Localization;
 using Snapwell.Core.Updates;
+using Snapwell.Settings.Controls;
 using Snapwell.Settings.Pages;
 using Windows.Graphics;
 using Windows.UI;
@@ -28,6 +29,7 @@ public sealed partial class MainWindow : Window
     public MainWindow(bool smokeTest = false)
     {
         _smokeTest = smokeTest;
+        SpringExpander.ReduceMotion = () => _session.Current.ReduceMotion;
         InitializeComponent();
         var version = DisplayVersion.Format(typeof(MainWindow).Assembly
             .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion);
