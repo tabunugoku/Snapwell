@@ -96,7 +96,7 @@ internal static class Program
                 var motion = new MotionEngine(new DwmFramePacer(), new MonotonicClock(), mover,
                     new Win32MotionPreference(() => settings.ReduceMotion));
                 var previewSurface = new ZonePreviewSession(diagnostic: LauncherLog.Write);
-                var launcherSurface = new OverlaySession(interactive: true, diagnostic: LauncherLog.Write);
+                var launcherSurface = new LauncherSession(diagnostic: LauncherLog.Write);
                 var preview = new ZonePreview(previewSurface, monitors, settings: () => settings);
                 var previewChannels = new ZonePreviewChannels(preview);
                 var tracking = new MouseTrackingVotes(value => hooks.MouseTrackingEnabled = value);
