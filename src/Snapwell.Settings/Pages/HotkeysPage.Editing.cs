@@ -5,10 +5,12 @@ using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
-using Microsoft.UI.Xaml.Media.Animation;
 using Snapwell.Core.Commands;
 using Snapwell.Core.Localization;
+using Snapwell.Core.Physics;
+using Snapwell.Core.Setup;
 using Snapwell.Platform.Hooks;
+using Snapwell.Settings.Controls;
 using Snapwell.Settings.Setup;
 using Windows.System;
 using Windows.UI.Core;
@@ -25,16 +27,22 @@ public sealed partial class HotkeysPage
     private UIElement? _root;
     private PointerEventHandler? _pointerPressed;
     private InputActivationListener? _activation;
-    // ウィンドウ移動ではなく、モックアップの取り込み・確定表示の周期に合わせる。
-    private const double CapturePulseSeconds = 1.2;
-    private const double AssignmentFlashSeconds = 1.1;
+    // 取り込み中の脈動は減衰のない振動、確定の合図は臨界減衰のばねで消す。単位は Hz。
+    private const double CapturePulseFrequency = 0.85;
+    private const double AssignmentFlashFrequency = 0.9;
     private readonly UISettings _animationSettings = new();
     private readonly Dictionary<WindowCommand, Border> _pulseBorders = [];
     private readonly Dictionary<WindowCommand, Border> _flashBorders = [];
-    private Storyboard? _capturePulse;
-    private Storyboard? _rowFlash;
+    private FrameLoop? _pulseLoop;
+    private HarmonicPulse? _capturePulse;
+    private Border? _pulseTarget;
+    private (double X, double Y) _pulseStartScale;
+    private FrameLoop? _flashLoop;
+    private ScalarSpring? _flashSpring;
     private WindowCommand? _flashingCommand;
+    // _flashStarted は確定のたびに変わる印。ばねを作ったときの値と違えば、新しい確定として最初から光らせる。
     private long _flashStarted;
+    private long _flashSpringStarted;
 
     private static IDisposable? AcquireCaptureSignal()
     {
@@ -253,7 +261,7 @@ public sealed partial class HotkeysPage
         {
             if (_root is null) { return; }
             StopCapturePulse();
-            if (!_animationSettings.AnimationsEnabled)
+            if (!IsMotionAllowed())
             {
                 StopRowFlash();
                 _flashingCommand = null;
@@ -266,71 +274,96 @@ public sealed partial class HotkeysPage
         });
     }
 
+    private bool IsMotionAllowed() =>
+        SetupPresentation.IsMotionAllowed(_animationSettings.AnimationsEnabled, _session.Current.ReduceMotion);
+
     private void StartCapturePulse(WindowCommand command)
     {
-        if (!_animationSettings.AnimationsEnabled || _root is null) { return; }
+        if (!IsMotionAllowed() || _root is null) { return; }
         var button = _keyButtons[command];
-        var border = _pulseBorders[command];
-        var storyboard = new Storyboard { RepeatBehavior = RepeatBehavior.Forever, AutoReverse = true };
+        _pulseTarget = _pulseBorders[command];
         // ボタン自体の大きさと当たり判定を保ち、外側の装飾だけを最大 3 px 広げる。
-        AddAnimation(storyboard, border.RenderTransform, "ScaleX",
-            button.ActualWidth / (button.ActualWidth + 6), 1, CapturePulseSeconds / 2, pulse: true);
-        AddAnimation(storyboard, border.RenderTransform, "ScaleY",
-            button.ActualHeight / (button.ActualHeight + 6), 1, CapturePulseSeconds / 2, pulse: true);
-        AddAnimation(storyboard, border, "Opacity", 0, 1, CapturePulseSeconds / 2, pulse: true);
-        _capturePulse = storyboard;
-        storyboard.Begin();
+        _pulseStartScale = (button.ActualWidth / (button.ActualWidth + 6),
+            button.ActualHeight / (button.ActualHeight + 6));
+        _capturePulse = new(CapturePulseFrequency);
+        ApplyCapturePulse();
+        (_pulseLoop ??= new(StepCapturePulse)).Start();
+    }
+
+    // 脈動は取り込みが終わるまで続くので、止めるのは StopCapturePulse だけ。
+    private bool StepCapturePulse(double seconds)
+    {
+        _capturePulse!.Advance(seconds);
+        ApplyCapturePulse();
+        return true;
+    }
+
+    private void ApplyCapturePulse()
+    {
+        var value = _capturePulse!.Value;
+        var scale = (ScaleTransform)_pulseTarget!.RenderTransform;
+        _pulseTarget.Opacity = value;
+        scale.ScaleX = _pulseStartScale.X + (1 - _pulseStartScale.X) * value;
+        scale.ScaleY = _pulseStartScale.Y + (1 - _pulseStartScale.Y) * value;
     }
 
     private void StopCapturePulse()
     {
-        _capturePulse?.Stop();
+        _pulseLoop?.Stop();
         _capturePulse = null;
+        if (_pulseTarget is null) { return; }
+        _pulseTarget.ClearValue(UIElement.OpacityProperty);
+        var scale = (ScaleTransform)_pulseTarget.RenderTransform;
+        scale.ScaleX = scale.ScaleY = 1;
+        _pulseTarget = null;
     }
 
     private void ResumeRowFlash()
     {
-        if (_flashingCommand is not { } command) { return; }
-        var elapsed = System.Diagnostics.Stopwatch.GetElapsedTime(_flashStarted).TotalSeconds;
-        if (!_animationSettings.AnimationsEnabled || elapsed >= AssignmentFlashSeconds || _root is null)
+        if (_flashingCommand is null) { return; }
+        if (!IsMotionAllowed() || _root is null)
         {
             _flashingCommand = null;
             return;
         }
-        // 絞り込みで行が消えても操作 ID と開始時刻を保ち、再生成で点滅を最初から繰り返さない。
-        if (!_flashBorders.TryGetValue(command, out var border)) { return; }
-        var storyboard = new Storyboard();
-        AddAnimation(storyboard, border, "Opacity", 1 - elapsed / AssignmentFlashSeconds, 0,
-            AssignmentFlashSeconds - elapsed);
-        storyboard.Completed += (_, _) =>
+        // 絞り込みで行が消えてもばねを保って進め、再生成で点滅を最初から繰り返さない。
+        if (_flashSpring is null || _flashSpringStarted != _flashStarted)
         {
-            if (_rowFlash != storyboard) { return; }
-            StopRowFlash();
-            _flashingCommand = null;
-        };
-        _rowFlash = storyboard;
-        storyboard.Begin();
+            _flashSpring = new(mass: 1, AssignmentFlashFrequency, dampingRatio: 1,
+                restDistance: 0.004, restSpeed: 0.05, position: 1);
+            _flashSpring.Retarget(0);
+            _flashSpringStarted = _flashStarted;
+        }
+        ApplyRowFlash();
+        (_flashLoop ??= new(StepRowFlash)).Start();
     }
 
+    private bool StepRowFlash(double seconds)
+    {
+        var settled = _flashSpring!.Advance(seconds);
+        ApplyRowFlash();
+        if (!settled) { return true; }
+        _flashSpring = null;
+        _flashingCommand = null;
+        return false;
+    }
+
+    private void ApplyRowFlash()
+    {
+        if (_flashingCommand is { } command && _flashBorders.TryGetValue(command, out var border))
+        {
+            border.Opacity = _flashSpring!.Position;
+        }
+    }
+
+    // 描画の購読を外して装飾を消す。ばねの状態は、行を作り直したあとの再開のために残す。
     private void StopRowFlash()
     {
-        _rowFlash?.Stop();
-        _rowFlash = null;
-    }
-
-    private static void AddAnimation(Storyboard storyboard, DependencyObject target, string property,
-        double from, double to, double seconds, bool pulse = false)
-    {
-        var animation = new DoubleAnimation
+        _flashLoop?.Stop();
+        if (_flashingCommand is { } command && _flashBorders.TryGetValue(command, out var border))
         {
-            From = from,
-            To = to,
-            Duration = new Duration(TimeSpan.FromSeconds(seconds)),
-            EasingFunction = pulse ? new SineEase { EasingMode = EasingMode.EaseInOut } : null,
-        };
-        Storyboard.SetTarget(animation, target);
-        Storyboard.SetTargetProperty(animation, property);
-        storyboard.Children.Add(animation);
+            border.ClearValue(UIElement.OpacityProperty);
+        }
     }
 
     private void Announce(WindowCommand command, string text)
