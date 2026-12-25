@@ -19,40 +19,33 @@ public sealed record UpdateDownloadResult(UpdateDownloadFailure? Failure = null,
 /// <summary>匿名 HTTPS で配布 zip を取得し、サイズと SHA256 を検証して保存する。</summary>
 public sealed class UpdateDownloader : IDisposable
 {
-    private readonly HttpClient _client;
+    private readonly IUpdateHttpTransport _transport;
     private readonly string _userAgent;
     private readonly Func<Uri, bool> _allowedHost;
     private readonly TimeSpan _idleTimeout;
     private bool _enforceReleasePolicy;
 
     /// <summary>正式配布の URL・サイズと、GitHub の転送先の制約を結線する。</summary>
-    public static UpdateDownloader CreateForRelease(string version) => CreateForRelease(version, null);
+    public static UpdateDownloader CreateForRelease(string version) =>
+        CreateForRelease(version, new WinHttpTransport());
 
-    internal static UpdateDownloader CreateForRelease(string version, HttpMessageHandler? handler) =>
-        new(version, UpdateDownloadPolicy.IsAllowedRedirectHost, handler) { _enforceReleasePolicy = true };
+    internal static UpdateDownloader CreateForRelease(string version, IUpdateHttpTransport transport) =>
+        new(version, UpdateDownloadPolicy.IsAllowedRedirectHost, transport) { _enforceReleasePolicy = true };
 
-    /// <summary>版とホストの許可条件を指定し、任意のハンドラーの所有権を受け取る。</summary>
-    public UpdateDownloader(string version, Func<Uri, bool> allowedHost, HttpMessageHandler? handler = null)
-        : this(version, allowedHost, handler, null)
+    /// <summary>版とホストの許可条件を指定する。</summary>
+    public UpdateDownloader(string version, Func<Uri, bool> allowedHost)
+        : this(version, allowedHost, new WinHttpTransport())
     {
     }
 
-    /// <summary>テストでは無通信の期限を短くし、実時間の待機を抑える。</summary>
-    internal UpdateDownloader(string version, Func<Uri, bool> allowedHost, HttpMessageHandler? handler,
-        TimeSpan? idleTimeout)
+    /// <summary>テストでは通信を差し替え、無通信の期限を短くする。通信の所有権を受け取る。</summary>
+    internal UpdateDownloader(string version, Func<Uri, bool> allowedHost, IUpdateHttpTransport transport,
+        TimeSpan? idleTimeout = null)
     {
         _userAgent = "Snapwell/" + version.Split('+')[0];
         _allowedHost = allowedHost;
         _idleTimeout = idleTimeout ?? TimeSpan.FromSeconds(30);
-        _client = new(handler ?? new HttpClientHandler
-        {
-            AllowAutoRedirect = false,
-            UseCookies = false,
-            UseDefaultCredentials = false,
-            Credentials = null,
-            DefaultProxyCredentials = null,
-        })
-        { Timeout = Timeout.InfiniteTimeSpan };
+        _transport = transport;
     }
 
     /// <summary>一時ファイルに取得し、検証後に上書きせず確定する。取り消しと例外も結果として返す。</summary>
@@ -85,7 +78,7 @@ public sealed class UpdateDownloader : IDisposable
             {
                 // CreateNew が失敗したときは、別の取得が所有する一時ファイルを消さない。
                 ownsPart = true;
-                await UpdateHttp.GetAsync(_client, _userAgent, asset.Url, asset.Size, _allowedHost, file,
+                await UpdateHttp.GetAsync(_transport, _userAgent, asset.Url, asset.Size, _allowedHost, file,
                     cancellationToken, requireExactLength: true, idleTimeout: _idleTimeout,
                     progress: progress).ConfigureAwait(false);
                 file.Position = 0;
@@ -145,5 +138,5 @@ public sealed class UpdateDownloader : IDisposable
     }
 
     /// <summary>通信資源を解放し、進行中の取得を取り消す。</summary>
-    public void Dispose() => _client.Dispose();
+    public void Dispose() => _transport.Dispose();
 }

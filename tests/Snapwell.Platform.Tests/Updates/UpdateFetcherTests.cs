@@ -3,6 +3,7 @@ using System.Text;
 using Snapwell.Core.Settings;
 using Snapwell.Core.Updates;
 using Snapwell.Platform.Updates;
+using static Snapwell.Platform.Tests.Updates.FakeUpdateTransport;
 
 namespace Snapwell.Platform.Tests.Updates;
 
@@ -14,30 +15,26 @@ public sealed class UpdateFetcherTests
     public async Task UserAgentOmitsBuildMetadata()
     {
         string? userAgent = null;
-        using var fetcher = new UpdateFetcher("1.2.3+353f59a", new Handler((request, _) =>
+        using var fetcher = Create("1.2.3+353f59a", (_, agent, _) =>
         {
-            userAgent = request.Headers.UserAgent.ToString();
-            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound));
-        }));
+            userAgent = agent;
+            return Task.FromResult(Status(HttpStatusCode.NotFound));
+        });
         await fetcher.FetchAsync(CancellationToken.None);
         Assert.Equal("Snapwell/1.2.3", userAgent);
     }
 
-    /// <summary>二つの GET と User-Agent だけを使い、認証と Cookie は送らない。</summary>
+    /// <summary>二つの GET を版だけの User-Agent で送る。</summary>
     [Fact]
-    public async Task FetchesBothFilesWithAnonymousGet()
+    public async Task FetchesBothFilesWithUserAgent()
     {
         var requests = new List<Uri>();
-        using var fetcher = new UpdateFetcher("1.2.3", new Handler((request, _) =>
+        using var fetcher = Create("1.2.3", (uri, userAgent, _) =>
         {
-            Assert.Equal(HttpMethod.Get, request.Method);
-            Assert.Equal("Snapwell/1.2.3", request.Headers.UserAgent.ToString());
-            Assert.False(request.Headers.Contains("Cookie"));
-            Assert.Null(request.Headers.Authorization);
-            Assert.Null(request.Content);
-            requests.Add(request.RequestUri!);
-            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent([1, 2]) });
-        }));
+            Assert.Equal("Snapwell/1.2.3", userAgent);
+            requests.Add(uri);
+            return Task.FromResult(Ok([1, 2]));
+        });
         var result = await fetcher.FetchAsync(default);
         Assert.True(result.IsSuccess);
         Assert.Equal(new byte[] { 1, 2 }, result.Manifest);
@@ -52,15 +49,58 @@ public sealed class UpdateFetcherTests
     public async Task RejectsStatusAndDowngrade(bool redirect, UpdateFetchFailure expected)
     {
         var calls = 0;
-        using var fetcher = new UpdateFetcher("1.2.3", new Handler((_, _) =>
+        using var fetcher = Create("1.2.3", (_, _, _) =>
         {
             calls++;
-            var response = new HttpResponseMessage(redirect ? HttpStatusCode.Redirect : HttpStatusCode.NotFound);
-            response.Headers.Location = new Uri("http://example.com/latest.json");
-            return Task.FromResult(response);
-        }));
+            return Task.FromResult(Status(redirect ? HttpStatusCode.Redirect : HttpStatusCode.NotFound,
+                "http://example.com/latest.json"));
+        });
         Assert.Equal(expected, (await fetcher.FetchAsync(default)).Failure);
         Assert.Equal(1, calls);
+    }
+
+    /// <summary>取得先と署名のどちらも、GitHub の配布先以外と 443 以外のポートには GET を送らない。</summary>
+    [Theory]
+    [InlineData(false, "https://example.com/latest.json")]
+    [InlineData(false, "https://github.com.example.com/latest.json")]
+    [InlineData(false, "https://github.com:8443/latest.json")]
+    [InlineData(false, "https://release-assets.githubusercontent.com:444/latest.json")]
+    [InlineData(true, "https://example.com/latest.json.sig")]
+    [InlineData(true, "https://github.com.example.com/latest.json.sig")]
+    [InlineData(true, "https://github.com:8443/latest.json.sig")]
+    [InlineData(true, "https://release-assets.githubusercontent.com:444/latest.json.sig")]
+    public async Task RejectsRedirectOutsideReleaseHosts(bool signature, string location)
+    {
+        var requests = new List<Uri>();
+        using var fetcher = Create("1.2.3", (uri, _, _) =>
+        {
+            requests.Add(uri);
+            return Task.FromResult(signature && requests.Count == 1
+                ? Ok([1]) : Status(HttpStatusCode.Redirect, location));
+        });
+        Assert.Equal(UpdateFetchFailure.InsecureRedirect, (await fetcher.FetchAsync(default)).Failure);
+        Uri[] expected = signature
+            ? [UpdateEndpoints.Manifest, UpdateEndpoints.Signature] : [UpdateEndpoints.Manifest];
+        Assert.Equal(expected, requests);
+    }
+
+    /// <summary>GitHub の配布先への転送はたどる。</summary>
+    [Theory]
+    [InlineData("https://github.com/asset")]
+    [InlineData("https://objects.githubusercontent.com/asset")]
+    [InlineData("https://release-assets.githubusercontent.com/asset?sig=a%2Bb")]
+    public async Task FollowsRedirectToReleaseHosts(string location)
+    {
+        var requests = new List<Uri>();
+        using var fetcher = Create("1.2.3", (uri, _, _) =>
+        {
+            requests.Add(uri);
+            return Task.FromResult(requests.Count % 2 == 1
+                ? Status(HttpStatusCode.Redirect, location) : Ok([1]));
+        });
+        Assert.True((await fetcher.FetchAsync(default)).IsSuccess);
+        Assert.Equal(new[] { UpdateEndpoints.Manifest, new Uri(location),
+            UpdateEndpoints.Signature, new Uri(location) }, requests);
     }
 
     /// <summary>HTTP の状態を保ち、429 と 5xx だけを一時的な失敗として返す。</summary>
@@ -76,19 +116,19 @@ public sealed class UpdateFetcherTests
     [InlineData(599, true)]
     public async Task HttpFailurePreservesRetryClassification(int status, bool transient)
     {
-        using var fetcher = new UpdateFetcher("1.2.3", new Handler((_, _) =>
-            Task.FromResult(new HttpResponseMessage((HttpStatusCode)status))));
+        using var fetcher = Create("1.2.3", (_, _, _) =>
+            Task.FromResult(Status((HttpStatusCode)status)));
         var result = await fetcher.FetchAsync(default);
         Assert.Equal(UpdateFetchFailure.HttpStatus, result.Failure);
         Assert.Equal((HttpStatusCode)status, result.StatusCode);
         Assert.Equal(transient, result.IsTransient);
     }
 
-    /// <summary>公開の切り替わりから回復するときも、上限四回の匿名 GET だけで検証する。</summary>
+    /// <summary>公開の切り替わりから回復するときも、上限四回の GET だけで検証する。</summary>
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task PublicationRaceRefetchesBothFilesWithOnlyUserAgent(bool recovered)
+    public async Task PublicationRaceRefetchesBothFiles(bool recovered)
     {
         var keys = ManifestSignature.GenerateKeyPair();
         var oldManifest = Encoding.UTF8.GetBytes("""
@@ -100,14 +140,10 @@ public sealed class UpdateFetcherTests
         var oldSignature = ManifestSignature.Sign(oldManifest, keys.PrivateKeyPkcs8Base64);
         var newSignature = ManifestSignature.Sign(newManifest, keys.PrivateKeyPkcs8Base64);
         var requests = new List<Uri>();
-        using var fetcher = new UpdateFetcher("1.0.0", new Handler((request, _) =>
+        using var fetcher = Create("1.0.0", (uri, userAgent, _) =>
         {
-            Assert.Equal(HttpMethod.Get, request.Method);
-            var header = Assert.Single(request.Headers);
-            Assert.Equal("User-Agent", header.Key);
-            Assert.Equal("Snapwell/1.0.0", Assert.Single(header.Value));
-            Assert.Null(request.Content);
-            requests.Add(request.RequestUri!);
+            Assert.Equal("Snapwell/1.0.0", userAgent);
+            requests.Add(uri);
             var bytes = requests.Count switch
             {
                 1 => oldManifest,
@@ -116,8 +152,8 @@ public sealed class UpdateFetcherTests
                 4 => recovered ? newSignature : oldSignature,
                 _ => throw new InvalidOperationException("Unexpected extra GET."),
             };
-            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(bytes) });
-        }));
+            return Task.FromResult(Ok(bytes));
+        });
         var store = new Store();
         var result = await new UpdateChecker(fetcher, store, "1.0.0", keys.PublicKeySpkiBase64,
             UpdateOsArchitecture.Arm64).CheckAsync(default);
@@ -135,28 +171,56 @@ public sealed class UpdateFetcherTests
     public async Task BoundsManifestAndSignatureStreams(bool signature)
     {
         var calls = 0;
-        using var fetcher = new UpdateFetcher("1.2.3", new Handler((_, _) =>
+        using var fetcher = Create("1.2.3", (_, _, _) =>
         {
             var size = signature && calls++ == 0 ? 1 : signature ? 1025 : 65537;
-            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
-            { Content = new StreamContent(new NonSeekableStream(new byte[size])) });
-        }));
+            return Task.FromResult(Ok(new MemoryStream(new byte[size])));
+        });
         Assert.Equal(UpdateFetchFailure.TooLarge, (await fetcher.FetchAsync(default)).Failure);
+    }
+
+    /// <summary>Content-Length が上限を超える応答は本文を読まずに拒否する。</summary>
+    [Fact]
+    public async Task RejectsOversizedContentLength()
+    {
+        var body = new MemoryStream(new byte[1]);
+        using var fetcher = Create("1.2.3", (_, _, _) => Task.FromResult(Ok(body, 65537)));
+        Assert.Equal(UpdateFetchFailure.TooLarge, (await fetcher.FetchAsync(default)).Failure);
+    }
+
+    /// <summary>接続の失敗は再試行できる通信エラーにする。</summary>
+    [Fact]
+    public async Task ClassifiesConnectionFailureAsTransient()
+    {
+        using var fetcher = Create("1.2.3", (_, _, _) =>
+            throw new UpdateHttpException(UpdateFetchFailure.NetworkError, "Connection failed."));
+        var result = await fetcher.FetchAsync(default);
+        Assert.Equal(UpdateFetchFailure.NetworkError, result.Failure);
+        Assert.True(result.IsTransient);
+    }
+
+    /// <summary>取得器の破棄は通信の境界も破棄する。</summary>
+    [Fact]
+    public void DisposesTransport()
+    {
+        var transport = new FakeUpdateTransport((_, _, _) => Task.FromResult(Ok([1])));
+        new UpdateFetcher("1.0.0", transport).Dispose();
+        Assert.True(transport.Disposed);
     }
 
     /// <summary>タイムアウトと利用者による取り消しを例外にしない。</summary>
     [Fact]
     public async Task HandlesTimeoutAndCancellation()
     {
-        using var timeout = new UpdateFetcher("1.2.3", new Handler((_, _) => throw new TaskCanceledException()));
+        using var timeout = Create("1.2.3", (_, _, _) => throw new TaskCanceledException());
         Assert.Equal(UpdateFetchFailure.Timeout, (await timeout.FetchAsync(default)).Failure);
         var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        using var cancelled = new UpdateFetcher("1.2.3", new Handler(async (_, token) =>
+        using var cancelled = Create("1.2.3", async (_, _, token) =>
         {
             entered.SetResult();
             await Task.Delay(Timeout.InfiniteTimeSpan, token);
-            return new(HttpStatusCode.OK);
-        }));
+            return Status(HttpStatusCode.OK);
+        });
         using var stop = new CancellationTokenSource();
         var pending = cancelled.FetchAsync(stop.Token);
         await entered.Task;
@@ -164,17 +228,9 @@ public sealed class UpdateFetcherTests
         Assert.False((await pending).IsSuccess);
     }
 
-    private sealed class Handler(Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> send)
-        : HttpMessageHandler
-    {
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token) =>
-            send(request, token);
-    }
-
-    private sealed class NonSeekableStream(byte[] bytes) : MemoryStream(bytes)
-    {
-        public override bool CanSeek => false;
-    }
+    private static UpdateFetcher Create(string version,
+        Func<Uri, string, CancellationToken, Task<UpdateHttpResponse>> send) =>
+        new(version, new FakeUpdateTransport(send));
 
     private sealed class Store : ISettingsStore<DeviceState>
     {
