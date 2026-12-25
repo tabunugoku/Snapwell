@@ -3,6 +3,7 @@
 ## 自動化されているもの
 - `.github/workflows/ci.yml`: main への push と PR で、format → テスト → App・Settings の両 RID（win-x64・win-arm64）のビルドを `windows-latest` で行う
 - `.github/workflows/release.yml`: `v*` のタグを push すると、両 RID を NativeAOT で publish し、`Snapwell-<版>-<rid>.zip`（と `.sha256`）を**下書き**のリリースに添付する。本体と設定画面は同じフォルダーに入る
+- 配布 zip の `.mui`（Windows App SDK の言語リソース）は、日本語・英語・中国語（`ja-JP`・`en-US`・`zh-CN`・`zh-TW`・`zh-Hans`・`zh-Hant`）だけを残す。`release.yml` が zip にする前に `tools/prune-publish-mui.ps1` で除く。対応する言語を増やすときは、このスクリプトの `-KeepLanguages` の既定値も直す
 - `.github/dependabot.yml`: GitHub Actions と NuGet の更新を月 1 回 PR にする
 
 ## 出す手順
