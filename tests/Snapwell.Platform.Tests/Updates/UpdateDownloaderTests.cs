@@ -2,6 +2,7 @@ using System.Net;
 using System.Security.Cryptography;
 using Snapwell.Core.Updates;
 using Snapwell.Platform.Updates;
+using static Snapwell.Platform.Tests.Updates.FakeUpdateTransport;
 
 namespace Snapwell.Platform.Tests.Updates;
 
@@ -14,21 +15,18 @@ public sealed class UpdateDownloaderTests : IDisposable
     /// <summary>各テスト専用の保存先を用意する。</summary>
     public UpdateDownloaderTests() => Directory.CreateDirectory(_directory);
 
-    /// <summary>匿名 GET と版だけの User-Agent を使い、64 KiB ごとと最後に進捗を報告する。</summary>
+    /// <summary>版だけの User-Agent を使い、64 KiB ごとと最後に進捗を報告する。</summary>
     [Fact]
     public async Task SavesVerifiedFileAndReportsProgress()
     {
         var bytes = new byte[131089];
         Random.Shared.NextBytes(bytes);
         var reports = new List<long>();
-        using var downloader = Create((request, _) =>
+        using var downloader = Create((uri, userAgent, _) =>
         {
-            Assert.Equal(HttpMethod.Get, request.Method);
-            Assert.Equal("Snapwell/1.2.3", request.Headers.UserAgent.ToString());
-            Assert.Null(request.Headers.Authorization);
-            Assert.False(request.Headers.Contains("Cookie"));
-            Assert.Null(request.Content);
-            return Task.FromResult(Ok(new ByteArrayContent(bytes)));
+            Assert.Equal(new Uri("https://github.com/update.zip"), uri);
+            Assert.Equal("Snapwell/1.2.3", userAgent);
+            return Task.FromResult(Ok(bytes));
         });
         var result = await downloader.DownloadAsync(Asset(bytes), Destination, new Reports(reports.Add), default);
         Assert.True(result.IsSuccess, result.Diagnostic);
@@ -43,8 +41,8 @@ public sealed class UpdateDownloaderTests : IDisposable
     {
         var bytes = new byte[131089];
         var reports = new List<long>();
-        using var downloader = Create((_, _) => Task.FromResult(Ok(new StreamContent(
-            new BodyStream(bytes, maximumChunk: 7000)))));
+        using var downloader = Create((_, _, _) => Task.FromResult(Ok(
+            new BodyStream(bytes, maximumChunk: 7000))));
         var result = await downloader.DownloadAsync(Asset(bytes), Destination, new Reports(reports.Add), default);
         Assert.True(result.IsSuccess, result.Diagnostic);
         Assert.Equal(new long[] { 65536, 131072, bytes.Length }, reports);
@@ -55,7 +53,7 @@ public sealed class UpdateDownloaderTests : IDisposable
     public async Task SavesEmptyAsset()
     {
         var reports = new List<long>();
-        using var downloader = Create((_, _) => Task.FromResult(Ok(new ByteArrayContent([]))));
+        using var downloader = Create((_, _, _) => Task.FromResult(Ok(Array.Empty<byte>())));
         var result = await downloader.DownloadAsync(Asset([]), Destination, new Reports(reports.Add), default);
         Assert.True(result.IsSuccess, result.Diagnostic);
         Assert.Empty(await File.ReadAllBytesAsync(Destination));
@@ -74,15 +72,8 @@ public sealed class UpdateDownloaderTests : IDisposable
         byte[] bytes = [1, 2, 3];
         var body = kind == "short" ? new byte[] { 1, 2 } : kind == "long" ? [1, 2, 3, 4] : bytes;
         var stream = new BodyStream(body);
-        using var downloader = Create((_, _) =>
-        {
-            var content = new StreamContent(stream);
-            if (kind.StartsWith("header-", StringComparison.Ordinal))
-            {
-                content.Headers.ContentLength = kind == "header-short" ? 2 : 4;
-            }
-            return Task.FromResult(Ok(content));
-        });
+        long? contentLength = kind == "header-short" ? 2 : kind == "header-long" ? 4 : null;
+        using var downloader = Create((_, _, _) => Task.FromResult(Ok(stream, contentLength)));
         var asset = Asset(bytes);
         if (kind == "hash") { asset = asset with { Sha256 = new string('0', 64) }; }
         AssertFailed(await downloader.DownloadAsync(asset, Destination, null, default), expected);
@@ -93,7 +84,7 @@ public sealed class UpdateDownloaderTests : IDisposable
     [Fact]
     public async Task RejectsNotFound()
     {
-        using var downloader = Create((_, _) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound)));
+        using var downloader = Create((_, _, _) => Task.FromResult(Status(HttpStatusCode.NotFound)));
         AssertFailed(await downloader.DownloadAsync(Asset([1]), Destination, null, default),
             UpdateDownloadFailure.HttpStatus);
     }
@@ -106,7 +97,7 @@ public sealed class UpdateDownloaderTests : IDisposable
     public async Task RejectsUnsafeRedirect(string location)
     {
         var calls = 0;
-        using var downloader = Create((_, _) =>
+        using var downloader = Create((_, _, _) =>
         {
             calls++;
             return Task.FromResult(Redirect(location));
@@ -124,10 +115,10 @@ public sealed class UpdateDownloaderTests : IDisposable
     public async Task RejectsUnsafeInitialUrl(string url)
     {
         var calls = 0;
-        using var downloader = Create((_, _) =>
+        using var downloader = Create((_, _, _) =>
         {
             calls++;
-            return Task.FromResult(Ok(new ByteArrayContent([1])));
+            return Task.FromResult(Ok([1]));
         });
         AssertFailed(await downloader.DownloadAsync(Asset([1]) with { Url = new(url) }, Destination, null, default),
             UpdateDownloadFailure.InsecureRedirect);
@@ -139,14 +130,14 @@ public sealed class UpdateDownloaderTests : IDisposable
     public async Task FollowsAllowedAndRelativeRedirects()
     {
         var requests = new List<Uri>();
-        using var downloader = Create((request, _) =>
+        using var downloader = Create((uri, _, _) =>
         {
-            requests.Add(request.RequestUri!);
+            requests.Add(uri);
             return Task.FromResult(requests.Count switch
             {
                 1 => Redirect("https://objects.githubusercontent.com/start"),
                 2 => Redirect("/update.zip"),
-                _ => Ok(new ByteArrayContent([1, 2, 3])),
+                _ => Ok(new byte[] { 1, 2, 3 }),
             });
         });
         var result = await downloader.DownloadAsync(Asset([1, 2, 3]), Destination, null, default);
@@ -163,10 +154,10 @@ public sealed class UpdateDownloaderTests : IDisposable
         UpdateDownloadFailure expected)
     {
         var calls = 0;
-        using var downloader = Create((_, _) =>
+        using var downloader = Create((_, _, _) =>
         {
             calls++;
-            return Task.FromResult(missingLocation ? new(HttpStatusCode.Redirect) : Redirect("/loop"));
+            return Task.FromResult(missingLocation ? Status(HttpStatusCode.Redirect) : Redirect("/loop"));
         });
         AssertFailed(await downloader.DownloadAsync(Asset([1]), Destination, null, default), expected);
         Assert.Equal(expectedCalls, calls);
@@ -177,8 +168,8 @@ public sealed class UpdateDownloaderTests : IDisposable
     public async Task AllowsTenRedirects()
     {
         var calls = 0;
-        using var downloader = Create((_, _) => Task.FromResult(++calls <= 10
-            ? Redirect("/next") : Ok(new ByteArrayContent([1]))));
+        using var downloader = Create((_, _, _) => Task.FromResult(++calls <= 10
+            ? Redirect("/next") : Ok([1])));
         Assert.True((await downloader.DownloadAsync(Asset([1]), Destination, null, default)).IsSuccess);
         Assert.Equal(11, calls);
     }
@@ -189,10 +180,10 @@ public sealed class UpdateDownloaderTests : IDisposable
     [InlineData(true)]
     public async Task HandlesNetworkErrors(bool bodyError)
     {
-        using var downloader = Create((_, _) => bodyError
-            ? Task.FromResult(Ok(new StreamContent(new BodyStream([1], beforeRead: _ =>
-                throw new IOException("Connection closed.")))))
-            : throw new HttpRequestException("Connection failed."));
+        using var downloader = Create((_, _, _) => bodyError
+            ? Task.FromResult(Ok(new BodyStream([1], beforeRead: _ =>
+                throw new IOException("Connection closed."))))
+            : throw new UpdateHttpException(UpdateFetchFailure.NetworkError, "Connection failed."));
         AssertFailed(await downloader.DownloadAsync(Asset([1]), Destination, null, default),
             UpdateDownloadFailure.NetworkError);
     }
@@ -203,12 +194,12 @@ public sealed class UpdateDownloaderTests : IDisposable
     {
         var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         using var stop = new CancellationTokenSource();
-        using var downloader = Create((_, _) => Task.FromResult(Ok(new StreamContent(new BodyStream([1],
+        using var downloader = Create((_, _, _) => Task.FromResult(Ok(new BodyStream([1],
             beforeRead: async token =>
             {
                 entered.TrySetResult();
                 await Task.Delay(Timeout.InfiniteTimeSpan, token);
-            })))));
+            }))));
         var pending = downloader.DownloadAsync(Asset([1]), Destination, null, stop.Token);
         await entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
         stop.Cancel();
@@ -221,11 +212,11 @@ public sealed class UpdateDownloaderTests : IDisposable
     [InlineData(true)]
     public async Task TimesOutWhenIdle(bool body)
     {
-        using var downloader = Create(async (_, token) =>
+        using var downloader = Create(async (_, _, token) =>
         {
             if (!body) { await Task.Delay(Timeout.InfiniteTimeSpan, token); }
-            return Ok(new StreamContent(new BodyStream([1], beforeRead: readToken =>
-                Task.Delay(Timeout.InfiniteTimeSpan, readToken))));
+            return Ok(new BodyStream([1], beforeRead: readToken =>
+                Task.Delay(Timeout.InfiniteTimeSpan, readToken)));
         }, idleTimeout: TimeSpan.FromMilliseconds(250));
         var result = await downloader.DownloadAsync(Asset([1]), Destination, null, default)
             .WaitAsync(TimeSpan.FromSeconds(5));
@@ -238,8 +229,8 @@ public sealed class UpdateDownloaderTests : IDisposable
     {
         var idleTimeout = TimeSpan.FromMilliseconds(500);
         byte[] bytes = [1, 2, 3, 4, 5, 6];
-        using var downloader = Create((_, _) => Task.FromResult(Ok(new StreamContent(new BodyStream(bytes,
-            beforeRead: token => Task.Delay(TimeSpan.FromMilliseconds(100), token), maximumChunk: 1)))), idleTimeout);
+        using var downloader = Create((_, _, _) => Task.FromResult(Ok(new BodyStream(bytes,
+            beforeRead: token => Task.Delay(TimeSpan.FromMilliseconds(100), token), maximumChunk: 1))), idleTimeout);
         var result = await downloader.DownloadAsync(Asset(bytes), Destination, null, default)
             .WaitAsync(TimeSpan.FromSeconds(5));
         Assert.True(result.IsSuccess, result.Diagnostic);
@@ -254,10 +245,10 @@ public sealed class UpdateDownloaderTests : IDisposable
         var calls = 0;
         using var stop = new CancellationTokenSource();
         stop.Cancel();
-        using var downloader = Create((_, _) =>
+        using var downloader = Create((_, _, _) =>
         {
             calls++;
-            return Task.FromResult(Ok(new ByteArrayContent([1])));
+            return Task.FromResult(Ok([1]));
         });
         AssertFailed(await downloader.DownloadAsync(Asset([1]), Destination, null, stop.Token),
             UpdateDownloadFailure.Cancelled);
@@ -268,7 +259,7 @@ public sealed class UpdateDownloaderTests : IDisposable
     [Fact]
     public async Task HandlesMissingDirectory()
     {
-        using var downloader = Create((_, _) => Task.FromResult(Ok(new ByteArrayContent([1]))));
+        using var downloader = Create((_, _, _) => Task.FromResult(Ok([1])));
         var destination = Path.Combine(_directory, "missing", "update.zip");
         var result = await downloader.DownloadAsync(Asset([1]), destination, null, default);
         Assert.Equal(UpdateDownloadFailure.IoError, result.Failure);
@@ -283,10 +274,10 @@ public sealed class UpdateDownloaderTests : IDisposable
         byte[] existing = [9, 8, 7];
         await File.WriteAllBytesAsync(Destination, existing);
         var calls = 0;
-        using var downloader = Create((_, _) =>
+        using var downloader = Create((_, _, _) =>
         {
             calls++;
-            return Task.FromResult(Ok(new ByteArrayContent([1])));
+            return Task.FromResult(Ok([1]));
         });
         var result = await downloader.DownloadAsync(Asset([1]), Destination, null, default);
         Assert.Equal(UpdateDownloadFailure.IoError, result.Failure);
@@ -299,7 +290,7 @@ public sealed class UpdateDownloaderTests : IDisposable
     [Fact]
     public async Task DoesNotOverwriteDestinationCreatedDuringDownload()
     {
-        using var downloader = Create((_, _) => Task.FromResult(Ok(new ByteArrayContent([1]))));
+        using var downloader = Create((_, _, _) => Task.FromResult(Ok([1])));
         var result = await downloader.DownloadAsync(Asset([1]), Destination,
             new Reports(_ => File.WriteAllBytes(Destination, [9])), default);
         Assert.Equal(UpdateDownloadFailure.IoError, result.Failure);
@@ -312,7 +303,7 @@ public sealed class UpdateDownloaderTests : IDisposable
     public async Task DownloadsDespiteExistingPartFile()
     {
         await File.WriteAllBytesAsync(Destination + ".part", [9]);
-        using var downloader = Create((_, _) => Task.FromResult(Ok(new ByteArrayContent([1]))));
+        using var downloader = Create((_, _, _) => Task.FromResult(Ok([1])));
         var result = await downloader.DownloadAsync(Asset([1]), Destination, null, default);
         Assert.True(result.IsSuccess, result.Diagnostic);
         Assert.Equal(new byte[] { 1 }, await File.ReadAllBytesAsync(Destination));
@@ -331,17 +322,17 @@ public sealed class UpdateDownloaderTests : IDisposable
         using var stop = new CancellationTokenSource();
         byte[] firstBytes = [1, 2, 3];
         byte[] secondBytes = [4, 5, 6];
-        using var firstDownloader = Create(async (_, token) =>
+        using var firstDownloader = Create(async (_, _, token) =>
         {
             firstEntered.SetResult();
             await releaseFirst.Task.WaitAsync(token);
-            return Ok(new ByteArrayContent(firstBytes));
+            return Ok(firstBytes);
         });
-        using var secondDownloader = Create(async (_, token) =>
+        using var secondDownloader = Create(async (_, _, token) =>
         {
             secondEntered.SetResult();
             await releaseSecond.Task.WaitAsync(token);
-            return Ok(new ByteArrayContent(secondBytes));
+            return Ok(secondBytes);
         });
         var firstPending = firstDownloader.DownloadAsync(Asset(firstBytes), Destination, null, stop.Token);
         var secondPending = secondDownloader.DownloadAsync(Asset(secondBytes), Destination, null, stop.Token);
@@ -382,7 +373,7 @@ public sealed class UpdateDownloaderTests : IDisposable
         await File.WriteAllBytesAsync(oldPart, [8]);
         await File.WriteAllBytesAsync(otherPart, [9]);
         using var stop = new CancellationTokenSource();
-        using var downloader = Create((_, _) => Task.FromResult(Ok(new ByteArrayContent([1]))));
+        using var downloader = Create((_, _, _) => Task.FromResult(Ok([1])));
         var asset = Asset([1]) with { Sha256 = new string('0', 64) };
         var result = await downloader.DownloadAsync(asset, Destination,
             new Reports(_ => { if (cancel) { stop.Cancel(); } }), stop.Token);
@@ -400,7 +391,7 @@ public sealed class UpdateDownloaderTests : IDisposable
         const int size = 65536;
         var stream = new BodyStream([], endless: true);
         var lengths = new List<long>();
-        using var downloader = Create((_, _) => Task.FromResult(Ok(new StreamContent(stream))));
+        using var downloader = Create((_, _, _) => Task.FromResult(Ok(stream)));
         var result = await downloader.DownloadAsync(Asset(new byte[size]), Destination,
             new Reports(_ => lengths.Add(new FileInfo(
                 Assert.Single(Directory.EnumerateFiles(_directory, "*.part"))).Length)), default);
@@ -416,10 +407,35 @@ public sealed class UpdateDownloaderTests : IDisposable
     {
         var bytes = new byte[65537];
         using var stop = new CancellationTokenSource();
-        using var downloader = Create((_, _) => Task.FromResult(Ok(new StreamContent(new BodyStream(bytes)))));
+        using var downloader = Create((_, _, _) => Task.FromResult(Ok(new BodyStream(bytes))));
         AssertFailed(await downloader.DownloadAsync(Asset(bytes), Destination,
             new Reports(_ => stop.Cancel()), stop.Token),
             UpdateDownloadFailure.Cancelled);
+    }
+
+    /// <summary>転送のステータスはどれも同じように追い、2xx 以外は本文を保存しない。</summary>
+    [Theory]
+    [InlineData(HttpStatusCode.MovedPermanently)]
+    [InlineData(HttpStatusCode.Redirect)]
+    [InlineData(HttpStatusCode.SeeOther)]
+    [InlineData(HttpStatusCode.TemporaryRedirect)]
+    [InlineData(HttpStatusCode.PermanentRedirect)]
+    public async Task FollowsEveryRedirectStatus(HttpStatusCode status)
+    {
+        var calls = 0;
+        using var downloader = Create((_, _, _) => Task.FromResult(++calls == 1
+            ? Status(status, "/next") : Ok([1])));
+        Assert.True((await downloader.DownloadAsync(Asset([1]), Destination, null, default)).IsSuccess);
+        Assert.Equal(2, calls);
+    }
+
+    /// <summary>ダウンローダーの破棄は通信の境界も破棄する。</summary>
+    [Fact]
+    public void DisposesTransport()
+    {
+        var transport = new FakeUpdateTransport((_, _, _) => Task.FromResult(Ok([1])));
+        new UpdateDownloader("1.0.0", static _ => true, transport).Dispose();
+        Assert.True(transport.Disposed);
     }
 
     private void AssertFailed(UpdateDownloadResult result, UpdateDownloadFailure expected)
@@ -432,21 +448,14 @@ public sealed class UpdateDownloaderTests : IDisposable
     }
 
     private static UpdateDownloader Create(
-        Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> send, TimeSpan? idleTimeout = null) =>
+        Func<Uri, string, CancellationToken, Task<UpdateHttpResponse>> send, TimeSpan? idleTimeout = null) =>
         new("1.2.3+commit", static uri => uri.Host is "github.com" or "objects.githubusercontent.com",
-            new Handler(send), idleTimeout);
+            new FakeUpdateTransport(send), idleTimeout);
 
     private static UpdateAsset Asset(byte[] bytes) => new(new Uri("https://github.com/update.zip"),
         Convert.ToHexStringLower(SHA256.HashData(bytes)), bytes.LongLength);
 
-    private static HttpResponseMessage Ok(HttpContent content) => new(HttpStatusCode.OK) { Content = content };
-
-    private static HttpResponseMessage Redirect(string location)
-    {
-        var response = new HttpResponseMessage(HttpStatusCode.Redirect);
-        response.Headers.Location = new(location, UriKind.RelativeOrAbsolute);
-        return response;
-    }
+    private static UpdateHttpResponse Redirect(string location) => Status(HttpStatusCode.Redirect, location);
 
     /// <summary>このテストが作ったファイルと専用フォルダーを消す。</summary>
     public void Dispose()
@@ -458,13 +467,6 @@ public sealed class UpdateDownloaderTests : IDisposable
     private sealed class Reports(Action<long> report) : IProgress<long>
     {
         public void Report(long value) => report(value);
-    }
-
-    private sealed class Handler(Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> send)
-        : HttpMessageHandler
-    {
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token) =>
-            send(request, token);
     }
 
     private sealed class BodyStream(byte[] bytes, bool endless = false,

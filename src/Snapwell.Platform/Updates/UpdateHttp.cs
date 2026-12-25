@@ -4,7 +4,7 @@ namespace Snapwell.Platform.Updates;
 
 internal static class UpdateHttp
 {
-    internal static async Task GetAsync(HttpClient client, string userAgent, Uri uri, long limit,
+    internal static async Task GetAsync(IUpdateHttpTransport transport, string userAgent, Uri uri, long limit,
         Func<Uri, bool> allowedHost, Stream destination, CancellationToken cancellationToken,
         bool requireExactLength = false, TimeSpan? idleTimeout = null, IProgress<long>? progress = null)
     {
@@ -18,36 +18,31 @@ internal static class UpdateHttp
                 throw new UpdateHttpException(UpdateFetchFailure.InsecureRedirect,
                     "Request requires an allowed anonymous HTTPS URL.");
             }
-            using var request = new HttpRequestMessage(HttpMethod.Get, uri);
-            request.Headers.UserAgent.ParseAdd(userAgent);
             timeout.CancelAfter(deadline);
-            using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead,
-                timeout.Token).ConfigureAwait(false);
+            using var response = await transport.SendAsync(uri, userAgent, timeout.Token).ConfigureAwait(false);
             timeout.CancelAfter(Timeout.InfiniteTimeSpan);
             if (response.StatusCode is HttpStatusCode.MovedPermanently or HttpStatusCode.Redirect
                 or HttpStatusCode.SeeOther or HttpStatusCode.TemporaryRedirect or HttpStatusCode.PermanentRedirect)
             {
-                if (response.Headers.Location is not { } location)
+                if (response.Location is not { } location)
                 {
                     throw new UpdateHttpException(UpdateFetchFailure.HttpStatus, "Redirect has no location.");
                 }
                 uri = location.IsAbsoluteUri ? location : new(uri, location);
                 continue;
             }
-            if (!response.IsSuccessStatusCode)
+            if ((int)response.StatusCode is < 200 or > 299)
             {
                 throw new UpdateHttpException(UpdateFetchFailure.HttpStatus,
                     $"HTTP status {(int)response.StatusCode}.", response.StatusCode);
             }
-            if (response.Content.Headers.ContentLength is { } length
+            if (response.ContentLength is { } length
                 && (length > limit || (requireExactLength && length != limit)))
             {
                 throw new UpdateHttpException(UpdateFetchFailure.TooLarge, requireExactLength
                     ? "Content-Length differs from asset size." : "Response exceeds its size limit.");
             }
-            timeout.CancelAfter(deadline);
-            using var stream = await response.Content.ReadAsStreamAsync(timeout.Token).ConfigureAwait(false);
-            timeout.CancelAfter(Timeout.InfiniteTimeSpan);
+            var stream = response.Content;
             var buffer = new byte[(int)Math.Clamp(limit, 1, 65536)];
             long written = 0;
             long reported = 0;
@@ -64,7 +59,9 @@ internal static class UpdateHttp
                 }
                 catch (IOException exception)
                 {
-                    throw new HttpRequestException("Response body could not be read.", exception);
+                    // 本文の通信エラーを、保存先の I/O エラーと区別する。
+                    throw new UpdateHttpException(UpdateFetchFailure.NetworkError,
+                        "Response body could not be read: " + exception.Message);
                 }
                 timeout.CancelAfter(Timeout.InfiniteTimeSpan);
                 if (count == 0)

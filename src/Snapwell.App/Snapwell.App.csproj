@@ -10,6 +10,8 @@
     <IsAotCompatible>true</IsAotCompatible>
     <PublishAot>true</PublishAot>
     <InvariantGlobalization>true</InvariantGlobalization>
+    <!-- XML は文字列の解析だけ。既定の XmlResolver の通信を切らないと、HTTP のクライアント一式が残って exe が約 2 MB 増える -->
+    <XmlResolverIsNetworkingEnabledByDefault>false</XmlResolverIsNetworkingEnabledByDefault>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <ApplicationIcon>..\..\assets\icons\snapwell.ico</ApplicationIcon>
   </PropertyGroup>

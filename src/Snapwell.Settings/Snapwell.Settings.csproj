@@ -16,6 +16,8 @@
     <IsAotCompatible>true</IsAotCompatible>
     <PublishAot>true</PublishAot>
     <InvariantGlobalization>true</InvariantGlobalization>
+    <!-- XML は文字列の解析だけ。既定の XmlResolver の通信を切り、使わない HTTP のクライアント一式を除く -->
+    <XmlResolverIsNetworkingEnabledByDefault>false</XmlResolverIsNetworkingEnabledByDefault>
     <ApplicationIcon>..\..\assets\icons\snapwell.ico</ApplicationIcon>
     <!-- 既存の設定画面を前面に出す LibraryImport の生成コードに要る -->
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>

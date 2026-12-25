@@ -29,23 +29,21 @@ public sealed record UpdateFetchResult(byte[]? Manifest = null, byte[]? Signatur
 /// <summary>認証と Cookie を使わず HTTPS の GET だけで情報を取得する。</summary>
 public sealed class UpdateFetcher : IUpdateFetcher, IDisposable
 {
-    private readonly HttpClient _client;
+    private readonly IUpdateHttpTransport _transport;
     private readonly string _userAgent;
 
-    /// <summary>版と任意のテスト用ハンドラーを指定し、ハンドラーの所有権を受け取る。</summary>
-    public UpdateFetcher(string version, HttpMessageHandler? handler = null)
+    /// <summary>User-Agent に載せる版を指定する。</summary>
+    public UpdateFetcher(string version)
+        : this(version, new WinHttpTransport())
+    {
+    }
+
+    /// <summary>テストでは通信を差し替える。通信の所有権を受け取る。</summary>
+    internal UpdateFetcher(string version, IUpdateHttpTransport transport)
     {
         // User-Agent には版だけを入れる。ビルドのメタデータ (+ 以降のコミットの SHA) は含めない。
         _userAgent = "Snapwell/" + version.Split('+')[0];
-        _client = new(handler ?? new HttpClientHandler
-        {
-            AllowAutoRedirect = false,
-            UseCookies = false,
-            UseDefaultCredentials = false,
-            Credentials = null,
-            DefaultProxyCredentials = null,
-        })
-        { Timeout = TimeSpan.FromSeconds(15) };
+        _transport = transport;
     }
 
     /// <summary>ヘッダーと本文を含む二つの取得全体を十五秒で打ち切る。</summary>
@@ -79,11 +77,12 @@ public sealed class UpdateFetcher : IUpdateFetcher, IDisposable
     private async Task<byte[]> GetAsync(Uri uri, int limit, CancellationToken cancellationToken)
     {
         using var body = new MemoryStream();
-        await UpdateHttp.GetAsync(_client, _userAgent, uri, limit, static _ => true, body,
+        // 署名を検証する前に GET を送るため、転送先は配布 zip と同じく GitHub の配布先 (443) に限る。
+        await UpdateHttp.GetAsync(_transport, _userAgent, uri, limit, UpdateDownloadPolicy.IsAllowedRedirectHost, body,
             cancellationToken).ConfigureAwait(false);
         return body.ToArray();
     }
 
     /// <summary>通信資源を解放し、進行中の取得を取り消す。</summary>
-    public void Dispose() => _client.Dispose();
+    public void Dispose() => _transport.Dispose();
 }
