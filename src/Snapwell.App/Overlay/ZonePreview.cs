@@ -16,9 +16,16 @@ internal interface IZonePreview
 }
 
 /// <summary>プレビューを一つのモニターの作業領域に切り詰めて描く。</summary>
-internal sealed class ZonePreview(IOverlayPresenter presenter, IMonitorSource monitors,
+internal sealed class ZonePreview(IZonePreviewPresenter presenter, IMonitorSource monitors,
     Func<OverlayTheme>? theme = null, Func<PortableSettings>? settings = null) : IZonePreview
 {
+    /// <summary>画素を渡す既存のオーバーレイへ、そのまま描く。</summary>
+    internal ZonePreview(IOverlayPresenter presenter, IMonitorSource monitors, Func<OverlayTheme>? theme = null,
+        Func<PortableSettings>? settings = null)
+        : this(new LayeredZonePreviewPresenter(presenter), monitors, theme, settings)
+    {
+    }
+
     public void Show(PixelRect target) => ShowCore(target, null, null);
 
     public void Show(PixelRect target, Vec2 origin) => ShowCore(target, origin, null);
@@ -37,7 +44,7 @@ internal sealed class ZonePreview(IOverlayPresenter presenter, IMonitorSource mo
         var monitor = CommandPlanner.SelectMonitor(target, areas);
         var area = monitor.WorkArea;
         var options = ReadOptions();
-        presenter.Request(area, () => OverlayPainter.Preview(area, target,
+        presenter.Request(area, () => ZonePreviewScene.Create(area, target,
             (theme ?? OverlayThemeSource.Read)(), monitor.Scale, options.ShowZoneLines,
             options.ShowPredictionLine, origin, prediction));
     }
