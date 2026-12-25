@@ -3,10 +3,12 @@ using System.Reflection;
 using Microsoft.UI;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Snapwell.Core.Localization;
 using Snapwell.Core.Updates;
 using Snapwell.Settings.Controls;
+using Snapwell.Settings.Localization;
 using Snapwell.Settings.Pages;
 using Windows.Graphics;
 using Windows.UI;
@@ -41,6 +43,11 @@ public sealed partial class MainWindow : Window
         GitHubLink.RegisterPropertyChangedCallback(Control.FocusStateProperty, (_, _) =>
             GitHubKeyboardFocusOutline.Visibility = GitHubLink.FocusState == FocusState.Keyboard
                 ? Visibility.Visible : Visibility.Collapsed);
+        SidebarToggleButton.RegisterPropertyChangedCallback(Control.FocusStateProperty, (_, _) =>
+            SidebarToggleKeyboardFocusOutline.Visibility = SidebarToggleButton.FocusState == FocusState.Keyboard
+                ? Visibility.Visible : Visibility.Collapsed);
+        Navigation.RegisterPropertyChangedCallback(NavigationView.IsPaneOpenProperty, (_, _) => UpdateSidebarState());
+        UpdateSidebarState();
         // 通常の二重起動が自己診断の窓を前面に出さないよう、検索に使われる題名を避ける。
         Title = smokeTest ? "Snapwell smoke test" : UiText.Current.Get("Window.SettingsTitle");
         Root.Language = UiText.Current.Language.ToTag();
@@ -109,6 +116,8 @@ public sealed partial class MainWindow : Window
         }
 
         _initialSizeSet = true;
+        // 開閉ボタンが先頭の Tab 位置でも、開いた直後のフォーカスは選択中のページの項目に置く。
+        (Navigation.SelectedItem as Control)?.Focus(FocusState.Programmatic);
         var scale = Root.XamlRoot.RasterizationScale;
         var workArea = DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Primary).WorkArea;
         AppWindow.Resize(new SizeInt32(Math.Min((int)(1060 * scale), workArea.Width),
@@ -140,6 +149,21 @@ public sealed partial class MainWindow : Window
                 }
 
                 Root.UpdateLayout();
+            }
+
+            // 開閉でのレイアウトと表示状態の例外も見る。
+            SmokeTestPage = "sidebar";
+            foreach (var open in new[] { false, true })
+            {
+                Console.Error.WriteLine($"smoke test: sidebar open={open}");
+                Navigation.IsPaneOpen = open;
+                Root.UpdateLayout();
+                await Task.Delay(500);
+                Root.UpdateLayout();
+                if ((PaneFooterRoot.Visibility == Visibility.Visible) != open)
+                {
+                    throw new InvalidOperationException("The sidebar state was not applied.");
+                }
             }
 
             // 検証スクリプトは、引数を無視して終了コード 0 で終わる exe と区別するため、この行を求める。
@@ -217,6 +241,31 @@ public sealed partial class MainWindow : Window
         ChangeStatus.Text = _session.IsReadOnly ? UiText.Current.Get("MainWindow.Status.ReadOnly")
             : _session.HasChanges ? UiText.Current.Get("MainWindow.Status.Changed")
             : UiText.Current.Get("MainWindow.Status.SavingApplies");
+    }
+
+    private void SidebarToggleButton_Click(object sender, RoutedEventArgs e) =>
+        Navigation.IsPaneOpen = !Navigation.IsPaneOpen;
+
+    // 開閉の経路を問わず、表示を IsPaneOpen に合わせる。
+    private void UpdateSidebarState()
+    {
+        var open = Navigation.IsPaneOpen;
+        // 畳んだ幅ではフッターが折り返すので隠す。見えないリンクに Tab が止まるのも防ぐ。
+        PaneFooterRoot.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
+        foreach (var item in Navigation.MenuItems.OfType<NavigationViewItem>())
+        {
+            var label = UiText.Current.Get(Loc.GetUid(item) + ".Content");
+            ((Panel)item.Content).Children.OfType<TextBlock>().Single().Visibility =
+                open ? Visibility.Visible : Visibility.Collapsed;
+            // ラベルを隠すと項目の名前が内容から取れなくなるため、明示する。
+            AutomationProperties.SetName(item, label);
+            ToolTipService.SetToolTip(item, open ? null : label);
+        }
+
+        var name = open ? UiText.Current.Get("MainWindow.Sidebar.Collapse")
+            : UiText.Current.Get("MainWindow.Sidebar.Expand");
+        AutomationProperties.SetName(SidebarToggleButton, name);
+        ToolTipService.SetToolTip(SidebarToggleButton, name);
     }
 
     private void Save_Click(object sender, RoutedEventArgs e) => Save();

@@ -6,6 +6,8 @@
   "MainWindow_GitHubLabel.Text": "GitHub",
   "MainWindow_GitHubLink.AutomationName": "開啟 GitHub 儲存庫",
   "MainWindow.GitHubOpenFailed": "無法開啟瀏覽器。請檢查預設瀏覽器設定。",
+  "MainWindow.Sidebar.Collapse": "收合側邊欄",
+  "MainWindow.Sidebar.Expand": "展開側邊欄",
   "Common.Save": "儲存",
   "MainWindow_Save.Content": "儲存",
   "Common.SaveAndClose": "儲存並關閉",
