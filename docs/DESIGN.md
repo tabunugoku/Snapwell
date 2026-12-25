@@ -89,7 +89,7 @@
 | 言語・ランタイム | C# / .NET 10 LTS、NativeAOT | x64・ARM64 のネイティブバイナリを1つのコードベースから出力できる。起動が速く、常駐時のメモリも小さい |
 | Win32 相互運用 | CsWin32（ソースジェネレーター） | 型安全なP/Invokeを生成できる |
 | 設定GUI | WinUI 3（Windows App SDK） | Windows 11標準の見た目。x64・ARM64対応 |
-| オーバーレイ（ランチャー、区画プレビュー） | Win32 レイヤードウィンドウ。区画プレビューと予測線は DirectComposition / Direct2D（失敗時は `UpdateLayeredWindow` へ自動フォールバック）。ランチャーとトレイメニューは現行の `UpdateLayeredWindow`（CPU 合成＋GDI。順次移行予定） | 透過・最前面・クリック透過に向く。WinUI 3は透過オーバーレイが苦手。区画プレビューは専用の STA で描き、隠すたびにデバイスまで解放して常駐時のメモリを抑える。GPU が使えず WARP で描くときは影を省く（`docs/SPIKES.md` §8） |
+| オーバーレイ（ランチャー、区画プレビュー） | 区画プレビュー・予測線・ランチャーは DirectComposition / Direct2D（失敗時は `UpdateLayeredWindow` へ自動フォールバック）。トレイメニューは小面積で軽量な `UpdateLayeredWindow` を維持 | 透過・最前面・クリック透過に向く。WinUI 3は透過オーバーレイが苦手。どちらも専用の STA で描き、隠すたびにデバイスまで解放して常駐時のメモリを抑える。ランチャーは全面の画素配列を作らず、グリッドを Direct2D の図形で、文字を含むパネルとウィンドウの一覧だけを小さい画像で描く。GPU が使えず WARP で描くときは影を省く（`docs/SPIKES.md` §8） |
 | 配布 | GitHub Releases のポータブル版 zip（x64・ARM64）。MSIX・winget は作らない | SignPath の署名を目指すため（利用者の決定）。更新は §17 |
 | ビルド対象 | `win-x64`、`win-arm64` | **x86（`win-x86`）は作らない**。CIで両アーキテクチャをビルドし、ARM64の実機でテストする |
 

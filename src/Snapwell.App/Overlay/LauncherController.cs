@@ -21,7 +21,7 @@ internal sealed class LauncherController : IDisposable
     private readonly IWindowInspector _inspector;
     private readonly IMonitorSource _monitors;
     private readonly Func<PortableSettings> _settings;
-    private readonly IOverlayPresenter _presenter;
+    private readonly ILauncherPresenter _presenter;
     private readonly Action<nint, PixelRect, PixelRect> _place;
     private readonly Action<IReadOnlyList<HotkeyBinding>> _applyBindings;
     private readonly IReadOnlyList<HotkeyBinding> _normalBindings;
@@ -57,11 +57,23 @@ internal sealed class LauncherController : IDisposable
     private uint? _ignorePointerUpToMs;
     private bool _mouseSelecting;
     private bool _leftButtonDown;
+    private uint? _pressedMs;
+    private (uint TimeMs, Vec2 Position)? _released;
     private bool _enabled = true;
     private bool _disposed;
 
+    /// <summary>画素を渡す既存のオーバーレイだけで描く。</summary>
     internal LauncherController(IWindowInspector inspector, IMonitorSource monitors, Func<PortableSettings> settings,
         IOverlayPresenter presenter, Action<nint, PixelRect, PixelRect> place,
+        Action<IReadOnlyList<HotkeyBinding>> applyBindings, IReadOnlyList<HotkeyBinding> normalBindings,
+        uint ownProcessId, Func<OverlayTheme>? theme = null, WindowTargetResolver? targets = null)
+        : this(inspector, monitors, settings, new LayeredLauncherPresenter(presenter), place, applyBindings,
+            normalBindings, ownProcessId, theme, targets)
+    {
+    }
+
+    internal LauncherController(IWindowInspector inspector, IMonitorSource monitors, Func<PortableSettings> settings,
+        ILauncherPresenter presenter, Action<nint, PixelRect, PixelRect> place,
         Action<IReadOnlyList<HotkeyBinding>> applyBindings, IReadOnlyList<HotkeyBinding> normalBindings,
         uint ownProcessId, Func<OverlayTheme>? theme = null, WindowTargetResolver? targets = null)
     {
@@ -81,6 +93,7 @@ internal sealed class LauncherController : IDisposable
         _arrangement = new(inspector, monitors, ownProcessId, place, settings: settings, targets: _targets);
         presenter.Pointer += HandlePointer;
         presenter.Faulted += CloseIfUnavailable;
+        presenter.DragInterrupted += CancelDrag;
     }
 
     internal bool IsOpen
@@ -176,6 +189,8 @@ internal sealed class LauncherController : IDisposable
             _targetTitle = DisplayTitle(window.Title);
             _scale = monitor.Scale;
             _mouseSelecting = false;
+            _pressedMs = null;
+            _released = null;
             ApplyCurrentBindings();
             Draw();
         }
@@ -248,6 +263,7 @@ internal sealed class LauncherController : IDisposable
             {
                 // オーバーレイ側の遅配で解放を巻き戻さないよう、グローバル通知だけで更新する。
                 _leftButtonDown = button.IsDown;
+                _released = button.IsDown ? null : (button.TimeMs, new(button.X, button.Y));
             }
 
             if (ValidateTargetCore() && button.IsDown && (button.Button == MouseButtonKind.Right ||
@@ -255,6 +271,26 @@ internal sealed class LauncherController : IDisposable
             {
                 CloseCore();
             }
+            else if (_released is { } released && IsDragReleasedCore(released.TimeMs))
+            {
+                // 前面でないウィンドウのキャプチャーは、領域の外の解放を受け取れる保証がない (実機未確認)。
+                HandlePointer(new(OverlayPointerKind.Up, released.Position));
+            }
+        }
+    }
+
+    // 遅れて届いた前回の解放で、次の押下から始めたドラッグを終わらせない。
+    private bool IsDragReleasedCore(uint releasedMs) => (_mouseSelecting || _scrollDragging) &&
+        (_pressedMs is not { } pressedMs || PointerOrdering.IsAtOrBefore(pressedMs, releasedMs));
+
+    /// <summary>ボタンの解放を受け取れなくなったドラッグを、いまの選択とスクロール位置のまま終わらせる。</summary>
+    private void CancelDrag()
+    {
+        lock (_gate)
+        {
+            // ボタンは押されたままなので、_leftButtonDown はグローバル通知の解放まで変えない。
+            _mouseSelecting = false;
+            _scrollDragging = false;
         }
     }
 
@@ -326,6 +362,7 @@ internal sealed class LauncherController : IDisposable
             _disposed = true;
             _presenter.Pointer -= HandlePointer;
             _presenter.Faulted -= CloseIfUnavailable;
+            _presenter.DragInterrupted -= CancelDrag;
         }
     }
 
@@ -335,6 +372,18 @@ internal sealed class LauncherController : IDisposable
         var handled = false;
         lock (_gate)
         {
+            if (pointer.Kind == OverlayPointerKind.Down)
+            {
+                _pressedMs = pointer.TimeMs;
+            }
+            else if (pointer is { Kind: OverlayPointerKind.Move, TimeMs: { } movedMs } &&
+                _released is { } released && IsDragReleasedCore(released.TimeMs) &&
+                !PointerOrdering.IsAtOrBefore(movedMs, released.TimeMs))
+            {
+                // 押下の配送がグローバル通知の解放より遅れた。放した後の移動では動かさない。
+                pointer = new(OverlayPointerKind.Up, released.Position);
+            }
+
             if (_scrollDragging || _displayedWindowList?.Panel.Contains(pointer.Position) == true)
             {
                 if (!ValidateTargetCore())
@@ -676,33 +725,41 @@ internal sealed class LauncherController : IDisposable
         var generation = _displayGeneration;
         var renderedPanel = _panelLayout;
         var renderedList = _windowList;
-        _presenter.Request(selection.WorkArea, () =>
-            LauncherPanelRenderer.Current.Render(selection, title, scale, menuOpen, _theme(), layout =>
+        LauncherWindowListLayout CreateList(LauncherPanelLayout layout) => LauncherWindowListLayout.Create(
+            selection.WorkArea, layout.Panel, scale, windows, selected, focused, expanded, status, scroll, windowText);
+        void Publish(LauncherPanelLayout layout)
+        {
+            renderedPanel = layout;
+            renderedList = CreateList(layout);
+        }
+
+        _presenter.Request(new(selection.WorkArea, () =>
+        {
+            var theme = _theme();
+            return new(LauncherScene.Create(selection, theme, scale, showZoneLines),
+                LauncherPanelRenderer.Current.RenderLayers(selection, title, scale, menuOpen, theme, Publish,
+                    CreateList, presetIds, windowText));
+        }, () => LauncherPanelRenderer.Current.Render(selection, title, scale, menuOpen, _theme(), Publish,
+            CreateList, showZoneLines, presetIds, windowText), () =>
+        {
+            lock (_gate)
             {
-                renderedPanel = layout;
-                renderedList = LauncherWindowListLayout.Create(selection.WorkArea, layout.Panel, scale,
-                    windows, selected, focused, expanded, status, scroll, windowText);
-            }, layout => LauncherWindowListLayout.Create(selection.WorkArea, layout.Panel, scale,
-                windows, selected, focused, expanded, status, scroll, windowText), showZoneLines, presetIds, windowText), () =>
-            {
-                lock (_gate)
+                // 計算だけで破棄されたフレームは反映せず、実際に表示した版でヒットさせる。
+                if (_selection is not null && generation == _displayGeneration && revision >= _displayedRevision)
                 {
-                    // 計算だけで破棄されたフレームは反映せず、実際に表示した版でヒットさせる。
-                    if (_selection is not null && generation == _displayGeneration && revision >= _displayedRevision)
+                    _displayedRevision = revision;
+                    _displayedWindowList = renderedList;
+                    if (revision == _drawRevision)
                     {
-                        _displayedRevision = revision;
-                        _displayedWindowList = renderedList;
-                        if (revision == _drawRevision)
-                        {
-                            _panelLayout = renderedPanel;
-                            _windowList = renderedList;
-                            _windowsExpanded = renderedList.Expanded;
-                            _windowScroll = renderedList.Scroll;
-                        }
-                        ApplyCurrentBindings();
+                        _panelLayout = renderedPanel;
+                        _windowList = renderedList;
+                        _windowsExpanded = renderedList.Expanded;
+                        _windowScroll = renderedList.Scroll;
                     }
+                    ApplyCurrentBindings();
                 }
-            });
+            }
+        }));
     }
 
     private void CloseCore()
