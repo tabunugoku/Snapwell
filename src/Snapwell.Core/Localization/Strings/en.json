@@ -6,6 +6,8 @@
   "MainWindow_GitHubLabel.Text": "GitHub",
   "MainWindow_GitHubLink.AutomationName": "Open the GitHub repository",
   "MainWindow.GitHubOpenFailed": "Couldn't open the browser. Check your default browser settings.",
+  "MainWindow.Sidebar.Collapse": "Close sidebar",
+  "MainWindow.Sidebar.Expand": "Open sidebar",
   "Common.Save": "Save",
   "MainWindow_Save.Content": "Save",
   "Common.SaveAndClose": "Save and close",

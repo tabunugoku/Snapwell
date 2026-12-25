@@ -6,6 +6,8 @@
   "MainWindow_GitHubLabel.Text": "GitHub",
   "MainWindow_GitHubLink.AutomationName": "GitHub のリポジトリを開く",
   "MainWindow.GitHubOpenFailed": "ブラウザーを開けませんでした。既定のブラウザーの設定を確認してください。",
+  "MainWindow.Sidebar.Collapse": "サイドバーを閉じる",
+  "MainWindow.Sidebar.Expand": "サイドバーを開く",
   "Common.Save": "保存",
   "MainWindow_Save.Content": "保存",
   "Common.SaveAndClose": "保存して閉じる",

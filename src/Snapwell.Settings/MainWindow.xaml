@@ -12,15 +12,77 @@
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
-        <Border x:Name="TitleBar" Grid.Row="0" Height="36" Padding="16,0,0,0"
-                Background="{ThemeResource SnapwellSurfaceBrush}"
-                BorderBrush="{ThemeResource SnapwellBorderBrush}" BorderThickness="0,0,0,1">
-            <TextBlock l:Loc.Uid="MainWindow_Title" FontFamily="{StaticResource SnapwellUiFontFamily}"
-                       FontSize="12" Foreground="{ThemeResource SnapwellTextBrush}"
-                       VerticalAlignment="Center" />
-        </Border>
+        <Grid Grid.Row="0" Height="36" Background="{ThemeResource SnapwellSurfaceBrush}"
+              BorderBrush="{ThemeResource SnapwellBorderBrush}" BorderThickness="0,0,0,1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <!-- 開閉ボタンはドラッグ領域 (TitleBar) の外に置き、クリックをウィンドウの移動に奪われないようにする。 -->
+            <!-- 要素自身の ThemeResource は自分の Resources を探さないため、辞書は外側の Grid に置く。
+                 左の余白は、ボタンの中心を畳んだペイン (56) の中央にそろえる値。 -->
+            <Grid Margin="12,0,0,0" VerticalAlignment="Center">
+                <Grid.Resources>
+                    <ResourceDictionary>
+                        <ResourceDictionary.ThemeDictionaries>
+                            <ResourceDictionary x:Key="HighContrast">
+                                <!-- タイトル バーの背景は Default の暗い色になるため、前景と組になる背景をボタンで持つ。 -->
+                                <SolidColorBrush x:Key="SnapwellSurfaceBrush" Color="{ThemeResource SystemColorWindowColor}" />
+                                <SolidColorBrush x:Key="SnapwellSurface2Brush" Color="{ThemeResource SystemColorWindowColor}" />
+                                <SolidColorBrush x:Key="SnapwellBorderBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+                                <SolidColorBrush x:Key="SnapwellMutedBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+                                <SolidColorBrush x:Key="SnapwellBlueTextBrush" Color="{ThemeResource SystemColorHighlightColor}" />
+                            </ResourceDictionary>
+                        </ResourceDictionary.ThemeDictionaries>
+                    </ResourceDictionary>
+                </Grid.Resources>
+                <Button x:Name="SidebarToggleButton" Click="SidebarToggleButton_Click"
+                        UseSystemFocusVisuals="False" Width="32" Height="28" MinWidth="0" MinHeight="0" Padding="0">
+                    <Button.Template>
+                        <ControlTemplate TargetType="Button">
+                            <Grid x:Name="Surface" Background="{ThemeResource SnapwellSurfaceBrush}"
+                                  BorderBrush="Transparent" BorderThickness="1" CornerRadius="6">
+                                <VisualStateManager.VisualStateGroups>
+                                    <VisualStateGroup x:Name="CommonStates">
+                                        <VisualState x:Name="Normal" />
+                                        <VisualState x:Name="PointerOver">
+                                            <VisualState.Setters>
+                                                <Setter Target="Surface.Background" Value="{ThemeResource SnapwellSurface2Brush}" />
+                                                <Setter Target="Surface.BorderBrush" Value="{ThemeResource SnapwellBorderBrush}" />
+                                            </VisualState.Setters>
+                                        </VisualState>
+                                        <VisualState x:Name="Pressed">
+                                            <VisualState.Setters>
+                                                <Setter Target="Surface.Background" Value="{ThemeResource SnapwellSurface2Brush}" />
+                                                <Setter Target="Surface.BorderBrush" Value="{ThemeResource SnapwellBorderBrush}" />
+                                            </VisualState.Setters>
+                                        </VisualState>
+                                        <VisualState x:Name="Disabled" />
+                                    </VisualStateGroup>
+                                </VisualStateManager.VisualStateGroups>
+                                <!-- ナビ用の下げ幅は文字の行にそろえる値なので、単独のアイコンでは外す。 -->
+                                <Path Style="{StaticResource SnapwellNavIconPathStyle}" Margin="0"
+                                      HorizontalAlignment="Center" Stroke="{ThemeResource SnapwellMutedBrush}"
+                                      AutomationProperties.AccessibilityView="Raw"
+                                      Data="M2.5 3 H13.5 A1 1 0 0 1 14.5 4 V12 A1 1 0 0 1 13.5 13 H2.5 A1 1 0 0 1 1.5 12 V4 A1 1 0 0 1 2.5 3 Z M6 3 V13" />
+                            </Grid>
+                        </ControlTemplate>
+                    </Button.Template>
+                </Button>
+                <Border x:Name="SidebarToggleKeyboardFocusOutline" Margin="-2" BorderThickness="2" CornerRadius="8"
+                        BorderBrush="{ThemeResource SnapwellBlueTextBrush}" IsHitTestVisible="False"
+                        Visibility="Collapsed" />
+            </Grid>
+            <Border x:Name="TitleBar" Grid.Column="1" Padding="8,0,0,0" Background="Transparent">
+                <TextBlock l:Loc.Uid="MainWindow_Title" FontFamily="{StaticResource SnapwellUiFontFamily}"
+                           FontSize="12" Foreground="{ThemeResource SnapwellTextBrush}"
+                           VerticalAlignment="Center" />
+            </Border>
+        </Grid>
+        <!-- しきい値を 0 にして、ウィンドウの幅の変化で開閉の状態を上書きさせない。畳むとアイコンだけの幅になる。 -->
         <NavigationView x:Name="Navigation" Grid.Row="1" IsSettingsVisible="False"
                         PaneDisplayMode="Left" IsPaneOpen="True" OpenPaneLength="232"
+                        CompactPaneLength="56" CompactModeThresholdWidth="0" ExpandedModeThresholdWidth="0"
                         IsBackButtonVisible="Collapsed" IsPaneToggleButtonVisible="False"
                         Background="{ThemeResource SnapwellSurface2Brush}"
                         SelectionChanged="Navigation_SelectionChanged">
@@ -52,7 +114,7 @@
                     <CornerRadius x:Key="NavigationViewContentGridCornerRadius">0</CornerRadius>
                     <Thickness x:Key="NavigationViewContentGridBorderThickness">0</Thickness>
                     <Thickness x:Key="NavigationViewContentMargin">0</Thickness>
-                    <!-- 固定の左ペイン用。標準テンプレートは選択枠のブラシを描画に使わない。 -->
+                    <!-- 左ペイン用。標準テンプレートは選択枠のブラシを描画に使わない。 -->
                     <Style x:Key="SnapwellNavigationPresenterStyle" TargetType="primitives:NavigationViewItemPresenter">
                         <Setter Property="UseSystemFocusVisuals" Value="False" />
                         <Setter Property="FocusVisualPrimaryBrush" Value="Transparent" />
@@ -111,14 +173,15 @@
                                         <Border x:Name="SelectedOutline" Margin="-1" CornerRadius="9"
                                                 BorderThickness="1" BorderBrush="Transparent" IsHitTestVisible="False" />
                                         <Grid x:Name="PresenterContentRootGrid">
-                                            <!-- 項目 B より前の標準テンプレートの列幅と余白を保つ。 -->
-                                            <Grid x:Name="ContentGrid" MinHeight="36" Margin="0,0,14,0">
+                                            <!-- アイコンの中心を畳んだペイン (56) の中央に置き、開閉で横に動かさない。
+                                                 右の余白は、畳んだ幅でアイコンが切れるため取らない。 -->
+                                            <Grid x:Name="ContentGrid" MinHeight="36">
                                                 <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition Width="8" />
+                                                    <ColumnDefinition Width="6" />
                                                     <ColumnDefinition Width="*" />
                                                 </Grid.ColumnDefinitions>
                                                 <ContentPresenter x:Name="ContentPresenter" Grid.Column="1"
-                                                                  Margin="4,-1,8,-1" Padding="{TemplateBinding Padding}"
+                                                                  Margin="4,-1,0,-1" Padding="{TemplateBinding Padding}"
                                                                   Content="{TemplateBinding Content}"
                                                                   ContentTemplate="{TemplateBinding ContentTemplate}"
                                                                   ContentTemplateSelector="{TemplateBinding ContentTemplateSelector}"
@@ -141,12 +204,13 @@
                     </Style>
                 </ResourceDictionary>
             </NavigationView.Resources>
-            <NavigationView.PaneHeader>
+            <!-- 上の余白。PaneHeader は畳むと隠れて項目が上にずれるため、PaneCustomContent に置く。 -->
+            <NavigationView.PaneCustomContent>
                 <Border Height="12" />
-            </NavigationView.PaneHeader>
+            </NavigationView.PaneCustomContent>
             <NavigationView.PaneFooter>
                 <!-- 要素自身の ThemeResource は自分の Resources を探さない。背景と枠線の上書きを効かせるため、辞書は外側の Grid に置く。 -->
-                <Grid Margin="10,0" HorizontalAlignment="Stretch">
+                <Grid x:Name="PaneFooterRoot" Margin="10,0" HorizontalAlignment="Stretch">
                     <Grid.Resources>
                         <ResourceDictionary>
                             <ResourceDictionary.ThemeDictionaries>
