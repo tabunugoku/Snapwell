@@ -10,6 +10,7 @@ using Snapwell.Core.Commands;
 using Snapwell.Core.Geometry;
 using Snapwell.Core.Overlay;
 using Snapwell.Core.Settings;
+using Snapwell.Core.Wheel;
 using Snapwell.Platform.Dwm;
 using Snapwell.Platform.Globalization;
 using Snapwell.Platform.Hooks;
@@ -98,35 +99,55 @@ internal static class Program
                 var previewSurface = new ZonePreviewSession(diagnostic: LauncherLog.Write);
                 var launcherSurface = new LauncherSession(diagnostic: LauncherLog.Write);
                 var preview = new ZonePreview(previewSurface, monitors, settings: () => settings);
+                var wheelSurface = new WheelSession(new Win32MotionPreference(() => settings.ReduceMotion),
+                    diagnostic: LauncherLog.Write);
+                var history = new WindowRestoreHistory();
                 var previewChannels = new ZonePreviewChannels(preview);
                 var tracking = new MouseTrackingVotes(value => hooks.MouseTrackingEnabled = value);
                 var targets = new WindowTargetResolver(new Win32ProcessNameSource(), () => settings,
                     (uint)Environment.ProcessId);
                 var neighbors = new NeighborWindowSource(inspector, monitors, (uint)Environment.ProcessId,
                     () => settings, targets);
-                var drag = new DragSnapController(inspector, monitors, motion, () => settings,
+                var drag = new DragSnapController(inspector, monitors, new LandingRecorder(motion, history),
+                    () => settings,
                     tracking.SetDrag, (uint)Environment.ProcessId,
                     preview: previewChannels.Drag, cursorPosition: CursorPosition, neighbors: neighbors.Snapshot,
                     targets: targets);
                 LauncherController? launcher = null;
+                WheelController? wheel = null;
                 var hotkeys = new HotkeyCommandExecutor(inspector, monitors, motion, position, () => settings,
-                    enabled, toggle, (uint)Environment.ProcessId, () => launcher?.Open(), neighbors: neighbors.Snapshot,
-                    targets: targets);
+                    enabled, toggle, (uint)Environment.ProcessId, () =>
+                    {
+                        wheel?.Close();
+                        launcher?.Open();
+                    }, neighbors: neighbors.Snapshot, targets: targets, openWheel: () => wheel?.Open(),
+                    history: history);
+                // ランチャーを開いている間も、ホイールを開くキーで切り替えられるようにする。
+                var wheelChords = bindings.Bindings.Where(binding => binding.Id == (int)WindowCommand.OpenWheel)
+                    .ToArray();
                 launcher = new(inspector, monitors, () => settings, launcherSurface, hotkeys.Place,
-                    applyBindings, bindings.Bindings, (uint)Environment.ProcessId, targets: targets);
+                    current => applyBindings(current.Any(binding => binding.Id == (int)LauncherInput.Cancel)
+                        ? [.. current, .. wheelChords] : current),
+                    bindings.Bindings, (uint)Environment.ProcessId, targets: targets);
+                wheel = new(inspector, monitors, () => settings, wheelSurface, preview,
+                    new(hotkeys.Place, hotkeys.PlaceRestored,
+                        command => hotkeys.Handle(new KeyChord((int)command))),
+                    history, value => hooks.WheelCaptureEnabled = value, applyBindings, bindings.Bindings,
+                    (uint)Environment.ProcessId, CursorPosition, targets: targets);
                 return new ResidentRuntime(drag, hotkeys, motion, bindings.Bindings, applyBindings,
                     launcher, preview, value =>
                     {
                         previewSurface.SetEnabled(value);
                         launcherSurface.SetEnabled(value);
-                    }, [previewSurface, launcherSurface],
+                        wheelSurface.SetEnabled(value);
+                    }, [previewSurface, launcherSurface, wheelSurface],
                     new ForegroundTargetTracker(inspector, (uint)Environment.ProcessId, () => settings, targets),
                     new CornerWindowController(corners, inspector, () => settings, (uint)Environment.ProcessId, log,
                         targets),
                     new ResizeSnapController(inspector, monitors, motion, () => settings,
                         new Win32ResizeConstraints(), (uint)Environment.ProcessId, previewChannels.Resize,
                         targets: targets),
-                    rules => Volatile.Write(ref settings, settings with { WindowRules = rules }));
+                    rules => Volatile.Write(ref settings, settings with { WindowRules = rules }), wheel);
             }, new SettingsWatcher(SettingsStores.PortablePath()),
             () => new SettingsLauncher(log).Open("--setup"), new SettingsWatcher(SettingsStores.DevicePath()),
             sync: new SettingsSyncService(SettingsStores.PortablePath(),

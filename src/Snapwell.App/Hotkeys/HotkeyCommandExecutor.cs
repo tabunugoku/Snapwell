@@ -6,6 +6,7 @@ using Snapwell.Core.Layout;
 using Snapwell.Core.Rules;
 using Snapwell.Core.Settings;
 using Snapwell.Core.Snapping;
+using Snapwell.Core.Wheel;
 using Snapwell.Platform.Hooks;
 using Snapwell.Platform.Monitors;
 using Snapwell.Platform.Windows;
@@ -18,7 +19,7 @@ internal sealed class HotkeyCommandExecutor(IWindowInspector inspector, IMonitor
     IMotionEngine motion, IWindowPositionApi positionApi, Func<PortableSettings> settings,
     Func<bool> enabled, Action toggleEnabled, uint ownProcessId, Action? openLauncher = null,
     Func<Vec2?>? cursorPosition = null, Func<nint, IReadOnlyList<PixelRect>>? neighbors = null,
-    WindowTargetResolver? targets = null)
+    WindowTargetResolver? targets = null, Action? openWheel = null, WindowRestoreHistory? history = null)
 {
     private readonly object _gate = new();
     private readonly WindowTargetResolver _targets = targets ?? new(new Win32ProcessNameSource(), settings, ownProcessId);
@@ -58,6 +59,12 @@ internal sealed class HotkeyCommandExecutor(IWindowInspector inspector, IMonitor
             return;
         }
 
+        if (command == WindowCommand.OpenWheel)
+        {
+            openWheel?.Invoke();
+            return;
+        }
+
         if (TryGetArrangeLayout(command, out var layout))
         {
             Arrange(layout);
@@ -81,6 +88,30 @@ internal sealed class HotkeyCommandExecutor(IWindowInspector inspector, IMonitor
 
     internal void Place(nint handle, PixelRect target, PixelRect workArea) =>
         Execute(default, handle, target, workArea);
+
+    /// <summary>スナップ前の矩形へ戻す。戻す移動は復元の履歴に残さない。</summary>
+    internal void PlaceRestored(nint handle, PixelRect target, PixelRect workArea)
+    {
+        // 作業領域の外にはみ出していた元の位置を、壁が押し戻さないようにする。
+        var left = Math.Min(workArea.X, target.X);
+        var top = Math.Min(workArea.Y, target.Y);
+        var walls = new PixelRect(left, top, Math.Max(workArea.Right, target.Right) - left,
+            Math.Max(workArea.Bottom, target.Bottom) - top);
+        Execute(default, handle, target, walls, record: false);
+    }
+
+    /// <summary>ドラッグの開始時に、動かす前の矩形を残す。吸着の移動中は最初の記録を保つ。</summary>
+    internal void RememberBeforeDrag(nint handle)
+    {
+        if (history is not null && !motion.IsMoving(handle) && inspector.TryInspect(handle, out var window) &&
+            !window.IsMaximized && _targets.Resolve(window).IsTarget)
+        {
+            history.RecordBeforeMove(handle, window.VisualBounds, false);
+        }
+    }
+
+    /// <summary>閉じたウィンドウの復元の記録を捨てる。</summary>
+    internal void Forget(nint handle) => history?.Remove(handle);
 
     /// <summary>前面ウィンドウに依存せず、カーソルがあるモニターをグリッドで整列する。</summary>
     internal void ArrangeCurrentMonitor()
@@ -204,7 +235,8 @@ internal sealed class HotkeyCommandExecutor(IWindowInspector inspector, IMonitor
         }
     }
 
-    private void Execute(WindowCommand command, nint handle, PixelRect? selected = null, PixelRect? area = null)
+    private void Execute(WindowCommand command, nint handle, PixelRect? selected = null, PixelRect? area = null,
+        bool record = true)
     {
         lock (_gate)
         {
@@ -222,7 +254,7 @@ internal sealed class HotkeyCommandExecutor(IWindowInspector inspector, IMonitor
 
         if (!window.IsMaximized)
         {
-            PlanAndRequest(command, window, target, selected, area);
+            PlanAndRequest(command, window, target, selected, area, record);
             return;
         }
 
@@ -235,7 +267,8 @@ internal sealed class HotkeyCommandExecutor(IWindowInspector inspector, IMonitor
         }
 
         // ShowWindow が戻らなくても配送とほかのウィンドウを止めない。実機未確認。
-        var thread = new Thread(() => RestoreAndRequest(command, handle, selected, area))
+        var maximized = window.VisualBounds;
+        var thread = new Thread(() => RestoreAndRequest(command, handle, selected, area, record, maximized))
         {
             IsBackground = true,
             Name = $"Snapwell restore {handle}",
@@ -255,7 +288,8 @@ internal sealed class HotkeyCommandExecutor(IWindowInspector inspector, IMonitor
         }
     }
 
-    private void RestoreAndRequest(WindowCommand command, nint handle, PixelRect? selected, PixelRect? area)
+    private void RestoreAndRequest(WindowCommand command, nint handle, PixelRect? selected, PixelRect? area,
+        bool record, PixelRect maximized)
     {
         try
         {
@@ -264,7 +298,7 @@ internal sealed class HotkeyCommandExecutor(IWindowInspector inspector, IMonitor
                 inspector.TryInspect(handle, out var window) && !window.IsMaximized &&
                 _targets.Resolve(window) is { IsTarget: true } target)
             {
-                PlanAndRequest(command, window, target, selected, area);
+                PlanAndRequest(command, window, target, selected, area, record, maximized);
             }
         }
         catch (Exception)
@@ -281,7 +315,7 @@ internal sealed class HotkeyCommandExecutor(IWindowInspector inspector, IMonitor
     }
 
     private void PlanAndRequest(WindowCommand command, WindowSnapshot window, WindowTarget resolved,
-        PixelRect? selected, PixelRect? area)
+        PixelRect? selected, PixelRect? area, bool record, PixelRect? maximized = null)
     {
         var options = settings();
         // 目標と作業領域が渡された整列では、モニターを列挙しない。
@@ -350,8 +384,36 @@ internal sealed class HotkeyCommandExecutor(IWindowInspector inspector, IMonitor
             return;
         }
 
+        if (record && history is not null)
+        {
+            // 移動中の途中の矩形は、スナップ前の状態ではないので残さない。
+            if (!motion.IsMoving(window.Handle))
+            {
+                history.RecordBeforeMove(window.Handle, maximized ?? window.VisualBounds, maximized is not null);
+            }
+
+            history.RecordLanded(window.Handle, bounds);
+        }
+
         motion.Request(new(window.Handle, window.VisualBounds, bounds, walls, options.ToFeelPreset(),
             SizeMode: DragSnapController.SizeModeFor(options,
                 bounds.Width != window.VisualBounds.Width || bounds.Height != window.VisualBounds.Height)));
     }
+}
+
+/// <summary>ドラッグの吸着先を、復元の履歴の着地先として残してから移動する。</summary>
+internal sealed class LandingRecorder(IMotionEngine motion, WindowRestoreHistory history) : IMotionEngine
+{
+    public void Request(MotionRequest request)
+    {
+        history.RecordLanded(request.Handle, request.Target);
+        motion.Request(request);
+    }
+
+    public void Cancel(nint handle) => motion.Cancel(handle);
+    public void CancelAll() => motion.CancelAll();
+    public bool IsMoving(nint handle) => motion.IsMoving(handle);
+
+    // 移動サービスの寿命は常駐本体が持つ。
+    public void Dispose() { }
 }

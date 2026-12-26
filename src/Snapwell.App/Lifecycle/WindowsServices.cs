@@ -64,6 +64,8 @@ internal sealed class HookService : IHookService
 
     public ChannelReader<HookEvent> Events => _hooks.Events;
     public bool MouseTrackingEnabled { set => _hooks.MouseTrackingEnabled = value; }
+    /// <summary>ホイールの表示中だけ、マウスホイールを抑止して配送する。</summary>
+    public bool WheelCaptureEnabled { set => _hooks.WheelCaptureEnabled = value; }
     public Exception? Failure => _hooks.Failure;
     public bool Start() => _hooks.Start();
     public void Stop()
