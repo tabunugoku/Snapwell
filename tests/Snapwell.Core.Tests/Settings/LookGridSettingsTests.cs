@@ -71,7 +71,7 @@ public sealed class LookGridSettingsTests : IDisposable
     }
 
     [Theory]
-    [InlineData(14)]
+    [InlineData(15)]
     [InlineData(99)]
     public void FutureFilesRemainUnchangedWhenSavingOrExporting(int version)
     {

@@ -200,6 +200,7 @@ public sealed class SettingsTransferLocalizationTests : IDisposable
             SnapMode = SnapMode.Corners,
             ReduceMotion = true,
             ResizeTiming = SizeChangeTiming.WhileMoving,
+            WheelMouseTrigger = WheelMouseTrigger.Off,
             ShowZonePreview = false,
             MagnetStrength = 1.2,
             SnapRadius = 40,

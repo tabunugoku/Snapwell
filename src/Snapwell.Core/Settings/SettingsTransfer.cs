@@ -14,7 +14,7 @@ public enum SettingsField
     Grid, Gap, Edge, Feel, SnapMode, ReduceMotion, ShowZonePreview,
     MagnetStrength, SnapRadius, Hotkey, ResizeStep, ResizeAnchor,
     CornerPreference, ShowZoneLines, ShowPredictionLine, SnapAfterResize, MonitorGrids, LauncherPresets,
-    MoveFixedSizeWindows, MovePopupWindows, WindowRules, ResizeTiming,
+    MoveFixedSizeWindows, MovePopupWindows, WindowRules, ResizeTiming, WheelMouseTrigger,
 }
 
 /// <summary>ホットキーはコマンドごと、それ以外は項目ごとに識別する。</summary>
@@ -209,6 +209,7 @@ public static class SettingsTransfer
                 SettingsField.SnapMode => value with { SnapMode = imported.SnapMode },
                 SettingsField.ReduceMotion => value with { ReduceMotion = imported.ReduceMotion },
                 SettingsField.ResizeTiming => value with { ResizeTiming = imported.ResizeTiming },
+                SettingsField.WheelMouseTrigger => value with { WheelMouseTrigger = imported.WheelMouseTrigger },
                 SettingsField.ShowZonePreview => value with { ShowZonePreview = imported.ShowZonePreview },
                 SettingsField.MagnetStrength => value with { MagnetStrength = imported.MagnetStrength },
                 SettingsField.SnapRadius => value with { SnapRadius = imported.SnapRadius },
@@ -273,6 +274,8 @@ public static class SettingsTransfer
             current.ReduceMotion, imported.ReduceMotion, OnOff);
         Add(SettingsField.ResizeTiming, UiText.Current.Get("Transfer.Diff.ResizeTiming"),
             current.ResizeTiming, imported.ResizeTiming, TimingName);
+        Add(SettingsField.WheelMouseTrigger, UiText.Current.Get("Transfer.Diff.WheelMouseTrigger"),
+            current.WheelMouseTrigger, imported.WheelMouseTrigger, TriggerName);
         Add(SettingsField.ShowZonePreview, UiText.Current.Get("Transfer.Diff.ShowZonePreview"),
             current.ShowZonePreview, imported.ShowZonePreview, OnOff);
         Add(SettingsField.MagnetStrength, UiText.Current.Get("Transfer.Diff.MagnetStrength"),
@@ -313,6 +316,10 @@ public static class SettingsTransfer
 
     private static string TimingName(SizeChangeTiming value) => value == SizeChangeTiming.WhileMoving
         ? UiText.Current.Get("Transfer.Timing.WhileMoving") : UiText.Current.Get("Transfer.Timing.OnLand");
+
+    // 値の表示は、設定画面の選択肢と同じ文言を使う。
+    private static string TriggerName(WheelMouseTrigger value) =>
+        UiText.Current.Get($"Launcher_WheelTrigger{value}.Content");
 
     private static string CornerName(WindowCornerPreference value) => value switch
     {

@@ -197,7 +197,7 @@ public sealed class WindowRuleSettingsTests : IDisposable
     [Fact]
     public void FutureVersionsRemainReadOnlyAndKeepTheirRulesUntouched()
     {
-        const string json = """{"SchemaVersion":14,"WindowRules":[{"FutureProperty":true}]}""";
+        const string json = """{"SchemaVersion":15,"WindowRules":[{"FutureProperty":true}]}""";
         File.WriteAllText(SettingsPath, json);
         var store = SettingsStores.Portable(SettingsPath);
         Assert.True(store.Load().IsReadOnly);

@@ -73,14 +73,15 @@ public sealed class CenterHotkeyMigrationTests : IDisposable
         Assert.Equal(_ctrlAltShiftC, loaded.Hotkeys[WindowCommand.CenterWindowKeepSize]);
 
         File.WriteAllText(SettingsPath, """{"SchemaVersion":11,"Hotkeys":{}}""");
-        Assert.Empty(store.Load().Value.Hotkeys);
+        // 版 14 の移行で足すホイールのキーだけが入り、外した中央の操作は戻らない。
+        Assert.Equal([WindowCommand.OpenWheel], store.Load().Value.Hotkeys.Keys);
     }
 
     /// <summary>版 11 の設定は現在の版として読み込み、読み取り専用にならない。</summary>
     [Fact]
     public void VersionElevenIsCurrentAndWritable()
     {
-        Assert.Equal(13, PortableSettings.CurrentSchemaVersion);
+        Assert.Equal(14, PortableSettings.CurrentSchemaVersion);
         File.WriteAllText(SettingsPath, """{"SchemaVersion":11}""");
         Assert.False(SettingsStores.Portable(SettingsPath).Load().IsReadOnly);
     }

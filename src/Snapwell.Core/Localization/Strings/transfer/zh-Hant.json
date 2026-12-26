@@ -15,6 +15,7 @@
   "Transfer.Diff.SnapMode": "吸附方式",
   "Transfer.Diff.ReduceMotion": "減少動畫",
   "Transfer.Diff.ResizeTiming": "調整大小的時機",
+  "Transfer.Diff.WheelMouseTrigger": "貼齊轉盤的滑鼠啟動方式",
   "Transfer.Timing.OnLand": "停下時調整",
   "Transfer.Timing.WhileMoving": "移動時調整",
   "Transfer.Diff.ShowZonePreview": "目標區域預覽",

@@ -119,5 +119,13 @@
   "Wheel.Action.ArrangeRows": "行",
   "Wheel.Action.ArrangeGrid": "网格",
   "Wheel.Action.ArrangeMainAndStack": "主窗口和堆叠",
-  "Wheel.Action.None": "取消"
+  "Wheel.Action.None": "取消",
+  "Launcher_WheelTitle.Text": "贴靠轮盘",
+  "Launcher_WheelTriggerTitle.Text": "用鼠标打开",
+  "Launcher_WheelTriggerDescription.Text": "按住右键打开轮盘，松开即贴靠。",
+  "Launcher_WheelTriggerBox.AutomationName": "用鼠标打开",
+  "Launcher_WheelTriggerOff.Content": "关闭",
+  "Launcher_WheelTriggerAlt.Content": "Alt + 右键单击",
+  "Launcher_WheelTriggerCtrlAlt.Content": "Ctrl + Alt + 右键单击",
+  "Launcher_WheelTriggerShiftAlt.Content": "Shift + Alt + 右键单击"
 }

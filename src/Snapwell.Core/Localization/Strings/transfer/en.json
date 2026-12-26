@@ -15,6 +15,7 @@
   "Transfer.Diff.SnapMode": "Snap target",
   "Transfer.Diff.ReduceMotion": "Reduce motion",
   "Transfer.Diff.ResizeTiming": "Size change timing",
+  "Transfer.Diff.WheelMouseTrigger": "Snap Wheel mouse trigger",
   "Transfer.Timing.OnLand": "Change on landing",
   "Transfer.Timing.WhileMoving": "Change while moving",
   "Transfer.Diff.ShowZonePreview": "Zone preview",

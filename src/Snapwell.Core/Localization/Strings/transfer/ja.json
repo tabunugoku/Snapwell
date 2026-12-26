@@ -15,6 +15,7 @@
   "Transfer.Diff.SnapMode": "吸着の方式",
   "Transfer.Diff.ReduceMotion": "動きを減らす",
   "Transfer.Diff.ResizeTiming": "サイズの変え方",
+  "Transfer.Diff.WheelMouseTrigger": "スナップホイールのマウス起動",
   "Transfer.Timing.OnLand": "着地時に変える",
   "Transfer.Timing.WhileMoving": "移動しながら変える",
   "Transfer.Diff.ShowZonePreview": "区画のプレビュー",

@@ -119,5 +119,13 @@
   "Wheel.Action.ArrangeRows": "行",
   "Wheel.Action.ArrangeGrid": "グリッド",
   "Wheel.Action.ArrangeMainAndStack": "メインと並び",
-  "Wheel.Action.None": "キャンセル"
+  "Wheel.Action.None": "キャンセル",
+  "Launcher_WheelTitle.Text": "スナップホイール",
+  "Launcher_WheelTriggerTitle.Text": "マウスで開く",
+  "Launcher_WheelTriggerDescription.Text": "右ボタンを押している間だけホイールを開き、離すと決まります",
+  "Launcher_WheelTriggerBox.AutomationName": "マウスで開く",
+  "Launcher_WheelTriggerOff.Content": "オフ",
+  "Launcher_WheelTriggerAlt.Content": "Alt + 右クリック",
+  "Launcher_WheelTriggerCtrlAlt.Content": "Ctrl + Alt + 右クリック",
+  "Launcher_WheelTriggerShiftAlt.Content": "Shift + Alt + 右クリック"
 }

@@ -28,10 +28,19 @@ public enum SizeChangeTiming
     WhileMoving = 1,
 }
 
+/// <summary>スナップホイールをホールドで開く、修飾キーと右クリックの組み合わせ。</summary>
+public enum WheelMouseTrigger
+{
+    Off = 0,
+    Alt = 1,
+    CtrlAlt = 2,
+    ShiftAlt = 3,
+}
+
 /// <summary>他の端末にも持ち運べる設定。</summary>
 public sealed record PortableSettings
 {
-    public const int CurrentSchemaVersion = 13;
+    public const int CurrentSchemaVersion = 14;
 
     /// <summary>吸着半径の既定値。論理ピクセル。DESIGN.md §5.1 の feel の値。</summary>
     public const double DefaultSnapRadius = 28;
@@ -70,6 +79,9 @@ public sealed record PortableSettings
     public bool MoveFixedSizeWindows { get; set; } = true;
     /// <summary>ポップアップ・フライアウトもホットキーとドラッグで動かす。整列・隣接吸着・ランチャーの一覧には含めない。</summary>
     public bool MovePopupWindows { get; set; } = true;
+    /// <summary>右ボタンを押している間だけホイールを開く組み合わせ。</summary>
+    [JsonConverter(typeof(WheelMouseTriggerJsonConverter))]
+    public WheelMouseTrigger WheelMouseTrigger { get; set; } = WheelMouseTrigger.Alt;
     /// <summary>モニターごとの分割案と間隔。未指定の間隔は共通値を使う。</summary>
     public Dictionary<string, GridSettings> MonitorGrids { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 
@@ -185,6 +197,7 @@ public sealed record PortableSettings
             ShowZonePreview = ShowZonePreview,
             MoveFixedSizeWindows = MoveFixedSizeWindows,
             MovePopupWindows = MovePopupWindows,
+            WheelMouseTrigger = Enum.IsDefined(WheelMouseTrigger) ? WheelMouseTrigger : defaults.WheelMouseTrigger,
             CornerPreference = Enum.IsDefined(CornerPreference) ? CornerPreference : WindowCornerPreference.Default,
             MonitorGrids = monitorGrids,
             LauncherPresets = LauncherPreset.NormalizeIds(LauncherPresets),
@@ -284,5 +297,31 @@ internal sealed class WindowCornerPreferenceJsonConverter : JsonConverter<Window
     }
 
     public override void Write(Utf8JsonWriter writer, WindowCornerPreference value, JsonSerializerOptions options) =>
+        writer.WriteStringValue(value.ToString());
+}
+
+/// <summary>未知の起動方法はほかの設定を壊さず、既定の Alt へ戻す。</summary>
+internal sealed class WheelMouseTriggerJsonConverter : JsonConverter<WheelMouseTrigger>
+{
+    public override WheelMouseTrigger Read(ref Utf8JsonReader reader, Type typeToConvert,
+        JsonSerializerOptions options)
+    {
+        if (reader.TokenType == JsonTokenType.String &&
+            Enum.TryParse<WheelMouseTrigger>(reader.GetString(), true, out var named) && Enum.IsDefined(named))
+        {
+            return named;
+        }
+
+        if (reader.TokenType == JsonTokenType.Number && reader.TryGetInt32(out var number) &&
+            Enum.IsDefined((WheelMouseTrigger)number))
+        {
+            return (WheelMouseTrigger)number;
+        }
+
+        reader.Skip();
+        return WheelMouseTrigger.Alt;
+    }
+
+    public override void Write(Utf8JsonWriter writer, WheelMouseTrigger value, JsonSerializerOptions options) =>
         writer.WriteStringValue(value.ToString());
 }

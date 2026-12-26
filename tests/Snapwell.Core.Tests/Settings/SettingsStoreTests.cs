@@ -52,7 +52,7 @@ public sealed class SettingsStoreTests : IDisposable
         Assert.Equal(new GridSettings(6, 4), result.Value.Grid);
         Assert.Equal(21, result.Value.Gap);
         Assert.Equal("Smooth", result.Value.Feel);
-        Assert.Equal(13, PortableSettings.CurrentSchemaVersion);
+        Assert.Equal(14, PortableSettings.CurrentSchemaVersion);
 
         store.Save(result.Value);
         Assert.DoesNotContain("LongPress", File.ReadAllText(path));

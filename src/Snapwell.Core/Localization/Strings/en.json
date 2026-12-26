@@ -119,5 +119,13 @@
   "Wheel.Action.ArrangeRows": "Rows",
   "Wheel.Action.ArrangeGrid": "Grid",
   "Wheel.Action.ArrangeMainAndStack": "Main and stack",
-  "Wheel.Action.None": "Cancel"
+  "Wheel.Action.None": "Cancel",
+  "Launcher_WheelTitle.Text": "Snap Wheel",
+  "Launcher_WheelTriggerTitle.Text": "Open with the mouse",
+  "Launcher_WheelTriggerDescription.Text": "Hold the right button to open the wheel, then release to snap.",
+  "Launcher_WheelTriggerBox.AutomationName": "Open with the mouse",
+  "Launcher_WheelTriggerOff.Content": "Off",
+  "Launcher_WheelTriggerAlt.Content": "Alt + right-click",
+  "Launcher_WheelTriggerCtrlAlt.Content": "Ctrl + Alt + right-click",
+  "Launcher_WheelTriggerShiftAlt.Content": "Shift + Alt + right-click"
 }
