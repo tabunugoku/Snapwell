@@ -34,5 +34,8 @@ public sealed record MouseButton(MouseButtonKind Button, bool IsDown, int X, int
 /// <summary>追跡中の物理ピクセルの位置と OS の時刻。</summary>
 public sealed record MouseMoved(int X, int Y, uint TimeMs) : HookEvent;
 
+/// <summary>抑止したマウスホイールの回転量 (上が正、1 目盛りは 120) と物理ピクセルの位置。</summary>
+public sealed record MouseWheel(int Delta, int X, int Y, uint TimeMs) : HookEvent;
+
 /// <summary>設定済みのホットキーとの一致。</summary>
 public sealed record KeyChord(int Id) : HookEvent;

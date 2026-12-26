@@ -80,6 +80,9 @@ public sealed class HookThread : IDisposable
     private RehookRequest? _rehookRequest;
     private int _rehookCount;
     private int _mouseTracking;
+    private int _wheelCapture;
+    // Platform の CsWin32 の一覧に無いので、値を直接持つ。
+    private const uint WmMouseWheel = 0x020A;
     private int _completed;
     private bool _started;
     private bool _cleanupSucceeded = true;
@@ -126,6 +129,15 @@ public sealed class HookThread : IDisposable
     {
         get => Volatile.Read(ref _mouseTracking) != 0;
         set => Volatile.Write(ref _mouseTracking, value ? 1 : 0);
+    }
+
+    /// <summary>
+    /// ホイールの回転を抑止して配送するかどうか。スナップホイールの表示中だけ有効にする。
+    /// </summary>
+    public bool WheelCaptureEnabled
+    {
+        get => Volatile.Read(ref _wheelCapture) != 0;
+        set => Volatile.Write(ref _wheelCapture, value ? 1 : 0);
     }
 
     /// <summary>
@@ -491,6 +503,7 @@ public sealed class HookThread : IDisposable
             RawHookKind.WindowDestroyed => new WindowDestroyed(raw.Handle),
             RawHookKind.MouseButton => new MouseButton((MouseButtonKind)raw.Detail, raw.IsDown, raw.X, raw.Y, raw.Time),
             RawHookKind.MouseMove => new MouseMoved(raw.X, raw.Y, raw.Time),
+            RawHookKind.MouseWheel => new MouseWheel(raw.Detail, raw.X, raw.Y, raw.Time),
             _ => new KeyChord(raw.Detail),
         };
         _events.Write(value);
@@ -507,6 +520,20 @@ public sealed class HookThread : IDisposable
         {
             _wake.Set();
         }
+    }
+
+    /// <summary>抑止中のホイール回転を配送へ積み、握りつぶすなら true を返す。</summary>
+    internal bool ProcessWheel(uint message, uint mouseData, int x, int y, uint time)
+    {
+        if (message != WmMouseWheel || Volatile.Read(ref _wheelCapture) == 0)
+        {
+            return false;
+        }
+
+        // 回転量は上位 16 ビットの符号つきの値。高解像度のホイールは 120 未満の値も送る。
+        Enqueue(new RawHookEvent(RawHookKind.MouseWheel, X: x, Y: y, Time: time,
+            Detail: unchecked((short)(mouseData >> 16))));
+        return true;
     }
 
     internal bool ProcessKey(uint virtualKey, bool isDown, bool injected = false)
@@ -565,7 +592,10 @@ public sealed class HookThread : IDisposable
         {
             try
             {
-                OnMouseCore(owner, message, data);
+                if (OnMouseCore(owner, message, data))
+                {
+                    return new LRESULT(1);
+                }
             }
             catch
             {
@@ -576,10 +606,15 @@ public sealed class HookThread : IDisposable
         return PInvoke.CallNextHookEx(default(HHOOK), code, message, data);
     }
 
-    private static unsafe void OnMouseCore(HookThread owner, WPARAM message, LPARAM data)
+    private static unsafe bool OnMouseCore(HookThread owner, WPARAM message, LPARAM data)
     {
         var mouse = (MSLLHOOKSTRUCT*)data.Value;
         var messageId = (uint)message.Value;
+        if (owner.ProcessWheel(messageId, mouse->mouseData, mouse->pt.X, mouse->pt.Y, mouse->time))
+        {
+            return true;
+        }
+
         if (messageId == PInvoke.WM_MOUSEMOVE)
         {
             if (Volatile.Read(ref owner._mouseTracking) != 0)
@@ -607,6 +642,8 @@ public sealed class HookThread : IDisposable
                     X: mouse->pt.X, Y: mouse->pt.Y, Time: mouse->time, Detail: button, IsDown: isDown));
             }
         }
+
+        return false;
     }
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvStdcall)])]

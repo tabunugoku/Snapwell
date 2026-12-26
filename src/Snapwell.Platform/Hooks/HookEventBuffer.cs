@@ -9,6 +9,7 @@ internal enum RawHookKind
     WindowDestroyed,
     MouseButton,
     MouseMove,
+    MouseWheel,
     Key,
 }
 
