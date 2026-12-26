@@ -25,7 +25,7 @@ The film has sound effects and music. It is not a screen recording of the app. I
 - Divide the screen into a grid such as 8 × 8, then place and resize windows in whole cells.
 - Set the gap between windows and the margin at the screen edge in pixels. A gap of 0 packs windows flush.
 - From the speed you let go with, Snapwell predicts where a window would stop, then carries it to a cell or a corner with a spring, a magnet and walls.
-- Work with hotkeys, a launcher and a tray menu.
+- Work with hotkeys, a launcher, a Snap Wheel and a tray menu.
 - Native on x64 and ARM64. There is no x86 build.
 - Network access is limited to the optional update check and, only when you click Update and restart, the download of the release package, which it verifies against the update signature. No DLL is injected into other apps.
 
@@ -55,6 +55,16 @@ From the launcher you can also select up to nine windows and arrange them togeth
 
 [![The launcher over a 4 × 3 grid, with presets (a scene from the film, which is a mockup)](docs/images/film-launcher-en.jpg)](https://tabunugoku.github.io/Snapwell/)
 
+### Snap Wheel
+
+Hold Alt and right-click (release to snap) or press Ctrl+Alt+E to open a circular radial menu right under your cursor.
+
+The inner ring snaps the front window to halves and quarters—scroll the mouse wheel while hovering a half to switch between 1/3, 1/2 and 2/3. The outer ring provides maximize, uniform grow/shrink, next monitor, center, restore position, and expandable submenus for thirds and display layouts.
+
+On the Snap Wheel page of the settings window, you can change the mouse trigger and customize all 16 slots by drag and drop, including optional actions such as always on top, minimize, close window, snap to a neighbor, or empty slot.
+
+![The Snap Wheel page of the settings window, showing the mouse trigger and drag-and-drop slot editor](docs/images/settings-wheel-en.png)
+
 ### Arrange
 
 Snapwell arranges windows in one of four layouts.
@@ -79,6 +89,7 @@ Every hotkey can be changed on the Hotkeys page of the settings window. The main
 | Action | Default key |
 |---|---|
 | Open the launcher | Ctrl+Alt+Space |
+| Open the Snap Wheel | Ctrl+Alt+E (or Alt+right-click) |
 | Left, right, top, bottom half | Ctrl+Alt+←, →, ↑, ↓ |
 | Quarters (top left, top right, bottom left, bottom right) | Ctrl+Alt+U, I, J, K |
 | Maximize | Ctrl+Alt+Enter |
