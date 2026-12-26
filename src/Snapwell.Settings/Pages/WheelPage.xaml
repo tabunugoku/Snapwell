@@ -4,7 +4,7 @@
       xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
       x:Class="Snapwell.Settings.Pages.WheelPage">
     <Page.Resources>
-        <!-- 図・パレット・プレビューはコードで組み立てる。テーマの切り替えに追従するよう、色は Style の ThemeResource で持つ。 -->
+        <!-- 図とパレットはコードで組み立てる。テーマの切り替えに追従するよう、色は Style の ThemeResource で持つ。 -->
         <Style x:Key="SlotInnerStyle" TargetType="Path">
             <Setter Property="Fill" Value="{ThemeResource SnapwellSurfaceBrush}" />
             <Setter Property="Stroke" Value="{ThemeResource SnapwellBorderStrongBrush}" />
@@ -92,38 +92,12 @@
             <Setter Property="Stroke" Value="{ThemeResource SnapwellInkTextBrush}" />
         </Style>
 
-        <Style x:Key="PreviewCardStyle" TargetType="Border">
-            <Setter Property="Background" Value="{ThemeResource SnapwellSurfaceBrush}" />
-            <Setter Property="BorderBrush" Value="{ThemeResource SnapwellBorderStrongBrush}" />
-            <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="CornerRadius" Value="8" />
-            <Setter Property="Padding" Value="12" />
+        <Style x:Key="IconRingStyle" TargetType="Ellipse">
+            <Setter Property="Stroke" Value="{ThemeResource SnapwellMutedBrush}" />
+            <Setter Property="StrokeThickness" Value="1" />
         </Style>
-        <Style x:Key="MiniScreenStyle" TargetType="Border">
-            <Setter Property="Background" Value="{ThemeResource SnapwellSurface2Brush}" />
-            <Setter Property="BorderBrush" Value="{ThemeResource SnapwellBorderStrongBrush}" />
-            <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="CornerRadius" Value="4" />
-        </Style>
-        <Style x:Key="MiniTaskbarStyle" TargetType="Border">
-            <Setter Property="Background" Value="{ThemeResource SnapwellSurfaceBrush}" />
-            <Setter Property="BorderBrush" Value="{ThemeResource SnapwellBorderBrush}" />
-            <Setter Property="BorderThickness" Value="0,1,0,0" />
-        </Style>
-        <Style x:Key="MiniWindowStyle" TargetType="Border">
-            <Setter Property="Background" Value="{ThemeResource SnapwellSurfaceBrush}" />
-            <Setter Property="BorderBrush" Value="{ThemeResource SnapwellBorderStrongBrush}" />
-            <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="CornerRadius" Value="3" />
-        </Style>
-        <Style x:Key="MiniFocusFillStyle" TargetType="Border">
-            <Setter Property="Background" Value="{ThemeResource SnapwellBlueBackgroundBrush}" />
-            <Setter Property="BorderBrush" Value="{ThemeResource SnapwellBlueTextBrush}" />
-            <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="CornerRadius" Value="2" />
-        </Style>
-        <Style x:Key="MiniPinStyle" TargetType="Ellipse">
-            <Setter Property="Fill" Value="{ThemeResource SnapwellInkBrush}" />
+        <Style x:Key="IconRingSelectedStyle" TargetType="Ellipse" BasedOn="{StaticResource IconRingStyle}">
+            <Setter Property="Stroke" Value="{ThemeResource SnapwellInkTextBrush}" />
         </Style>
     </Page.Resources>
     <Grid x:Name="Root">
@@ -211,17 +185,5 @@
                         Click="Reset_Click" />
             </StackPanel>
         </ScrollViewer>
-        <!-- 動きのプレビュー。ホバーの間だけ対象の近くに出し、入力もフォーカスも受け取らない。 -->
-        <Popup x:Name="PreviewPopup" IsHitTestVisible="False" ShouldConstrainToRootBounds="True"
-               HorizontalAlignment="Left" VerticalAlignment="Top">
-            <Border x:Name="PreviewCard" IsHitTestVisible="False" Width="266" Height="194" Style="{StaticResource PreviewCardStyle}">
-                <StackPanel Spacing="8">
-                    <Canvas x:Name="PreviewCanvas" Width="240" Height="140" />
-                    <TextBlock x:Name="PreviewCaption" Width="240" TextAlignment="Center"
-                               TextTrimming="CharacterEllipsis"
-                               Style="{StaticResource SnapwellRowDescriptionStyle}" />
-                </StackPanel>
-            </Border>
-        </Popup>
     </Grid>
 </Page>
