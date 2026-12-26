@@ -46,6 +46,9 @@ internal sealed class HookService : IHookService
 {
     private readonly HookThread _hooks;
     private readonly IAppLog _log;
+    private readonly object _trackingGate = new();
+    private bool _dragTracking;
+    private bool _wheelHoldTracking;
 
     public HookService(HookThread hooks, IAppLog log)
     {
@@ -63,11 +66,29 @@ internal sealed class HookService : IHookService
     public void Notify(HookEnvironmentChange change) => _hooks.Notify(change);
 
     public ChannelReader<HookEvent> Events => _hooks.Events;
-    public bool MouseTrackingEnabled { set => _hooks.MouseTrackingEnabled = value; }
+    public bool MouseTrackingEnabled { set => Track(ref _dragTracking, value); }
+    /// <summary>ホイールを右ボタンのホールドで開いている間の、移動の追跡の要求。</summary>
+    public bool WheelHoldTrackingEnabled { set => Track(ref _wheelHoldTracking, value); }
+    /// <summary>ホイールを開く右クリックの修飾キー。None なら右クリックに手を出さない。</summary>
+    public KeyModifiers WheelTriggerModifiers { set => _hooks.WheelTriggerModifiers = value; }
+
+    /// <summary>起動設定の世代。</summary>
+    public long WheelTriggerGeneration => _hooks.WheelTriggerGeneration;
+
     /// <summary>ホイールの表示中だけ、マウスホイールを抑止して配送する。</summary>
     public bool WheelCaptureEnabled { set => _hooks.WheelCaptureEnabled = value; }
     public Exception? Failure => _hooks.Failure;
     public bool Start() => _hooks.Start();
+    // ドラッグとホールドの片方が終わっても、もう片方の追跡を切らない。
+    private void Track(ref bool request, bool value)
+    {
+        lock (_trackingGate)
+        {
+            request = value;
+            _hooks.MouseTrackingEnabled = _dragTracking || _wheelHoldTracking;
+        }
+    }
+
     public void Stop()
     {
         // Platform の Stop は Join に上限がない。OS 側の応答を待ち続けないよう別タスクで行う。

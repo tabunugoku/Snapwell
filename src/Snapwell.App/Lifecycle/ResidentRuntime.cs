@@ -3,7 +3,9 @@ using Snapwell.App.Hotkeys;
 using Snapwell.App.Motion;
 using Snapwell.App.Overlay;
 using Snapwell.Core.Commands;
+using Snapwell.Core.Geometry;
 using Snapwell.Core.Rules;
+using Snapwell.Core.Settings;
 using Snapwell.Platform.Hooks;
 using Snapwell.Platform.Windows;
 
@@ -28,6 +30,9 @@ internal sealed class ResidentRuntime : IAppRuntime
     private readonly ResizeSnapController? _resize;
     private readonly Action<WindowRule[]>? _updateWindowRules;
     private readonly WheelController? _wheel;
+    private readonly Action<KeyModifiers>? _setWheelTrigger;
+    private readonly KeyModifiers _wheelTrigger;
+    private readonly Func<long>? _wheelGeneration;
     private bool _disposed;
     private bool _enabled = true;
 
@@ -38,8 +43,12 @@ internal sealed class ResidentRuntime : IAppRuntime
         IReadOnlyList<IDisposable>? overlays = null,
         ForegroundTargetTracker? foregroundTargets = null, CornerWindowController? corners = null,
         ResizeSnapController? resize = null, Action<WindowRule[]>? updateWindowRules = null,
-        WheelController? wheel = null)
+        WheelController? wheel = null, Action<KeyModifiers>? setWheelTrigger = null,
+        KeyModifiers wheelTrigger = KeyModifiers.None, Func<long>? wheelGeneration = null)
     {
+        _setWheelTrigger = setWheelTrigger;
+        _wheelTrigger = wheelTrigger;
+        _wheelGeneration = wheelGeneration;
         _drag = drag;
         _hotkeys = hotkeys;
         _motion = motion;
@@ -57,6 +66,15 @@ internal sealed class ResidentRuntime : IAppRuntime
         _updateWindowRules = updateWindowRules;
         _wheel = wheel;
     }
+
+    /// <summary>ホイールを開くマウスの設定を、フックが照合する修飾キーにする。</summary>
+    internal static KeyModifiers TriggerModifiers(WheelMouseTrigger trigger) => trigger switch
+    {
+        WheelMouseTrigger.Alt => KeyModifiers.Alt,
+        WheelMouseTrigger.CtrlAlt => KeyModifiers.Control | KeyModifiers.Alt,
+        WheelMouseTrigger.ShiftAlt => KeyModifiers.Shift | KeyModifiers.Alt,
+        _ => KeyModifiers.None,
+    };
 
     private bool IsOverlayOpen => _launcher?.IsOpen == true || _wheel?.IsOpen == true;
 
@@ -91,6 +109,8 @@ internal sealed class ResidentRuntime : IAppRuntime
             _corners?.SetEnabled(enabled);
             // ホイールが戻すキーを、ランチャー側の割り当てで最後に上書きする。
             _wheel?.SetEnabled(enabled);
+            // 一時停止中は、ほかのアプリの修飾キー＋右クリックを奪わない。
+            _setWheelTrigger?.Invoke(enabled && _wheel is not null ? _wheelTrigger : KeyModifiers.None);
             _launcher?.SetEnabled(enabled);
             _drag.Enabled = enabled && !IsOverlayOpen;
             if (!enabled)
@@ -124,7 +144,12 @@ internal sealed class ResidentRuntime : IAppRuntime
             }
 
             _launcher?.ValidateTarget();
-            _wheel?.ValidateTarget();
+            // ホールド中の移動は高頻度なので、対象とモニターの確認はほかの入力で行う。
+            if (value is not MouseMoved)
+            {
+                _wheel?.ValidateTarget();
+            }
+
             _corners?.Handle(value);
             if (value is KeyChord chord)
             {
@@ -155,6 +180,14 @@ internal sealed class ResidentRuntime : IAppRuntime
                 {
                     _launcher?.HandleGlobalPointer(button);
                     _wheel?.HandleGlobalPointer(button);
+                }
+                else if (value is WheelTrigger trigger)
+                {
+                    HandleWheelTrigger(trigger);
+                }
+                else if (value is MouseMoved moved)
+                {
+                    _wheel?.HandleGlobalMove(new(moved.X, moved.Y));
                 }
                 else if (value is MouseWheel wheel)
                 {
@@ -195,6 +228,27 @@ internal sealed class ResidentRuntime : IAppRuntime
                 // ホイールは区画プレビューを使うので、消さない。
                 _resize?.Cancel();
             }
+        }
+    }
+
+    private void HandleWheelTrigger(WheelTrigger trigger)
+    {
+        var position = new Vec2(trigger.X, trigger.Y);
+        if (trigger.Cancelled)
+        {
+            _wheel?.CancelHold();
+        }
+        else if (!trigger.IsDown)
+        {
+            _wheel?.HandleTriggerRelease(position);
+        }
+        // 配送を待つ間に起動設定が変わった押下は捨てる。抑止と解放の消費はフック側で済んでいる。
+        else if (_enabled && _wheel is not null && _wheelTrigger != KeyModifiers.None &&
+            trigger.Generation == (_wheelGeneration?.Invoke() ?? 0))
+        {
+            _launcher?.Close();
+            _preview?.Hide();
+            _wheel.OpenFromHold(position, _wheelTrigger);
         }
     }
 
@@ -248,6 +302,7 @@ internal sealed class ResidentRuntime : IAppRuntime
             }
 
             _disposed = true;
+            _setWheelTrigger?.Invoke(KeyModifiers.None);
             _resize?.Cancel();
             _corners?.SetEnabled(false);
             _hotkeys.Stop();

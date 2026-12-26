@@ -133,7 +133,8 @@ internal static class Program
                     new(hotkeys.Place, hotkeys.PlaceRestored,
                         command => hotkeys.Handle(new KeyChord((int)command))),
                     history, value => hooks.WheelCaptureEnabled = value, applyBindings, bindings.Bindings,
-                    (uint)Environment.ProcessId, CursorPosition, targets: targets);
+                    (uint)Environment.ProcessId, CursorPosition, targets: targets,
+                    trackPointer: value => hooks.WheelHoldTrackingEnabled = value);
                 return new ResidentRuntime(drag, hotkeys, motion, bindings.Bindings, applyBindings,
                     launcher, preview, value =>
                     {
@@ -147,7 +148,10 @@ internal static class Program
                     new ResizeSnapController(inspector, monitors, motion, () => settings,
                         new Win32ResizeConstraints(), (uint)Environment.ProcessId, previewChannels.Resize,
                         targets: targets),
-                    rules => Volatile.Write(ref settings, settings with { WindowRules = rules }), wheel);
+                    rules => Volatile.Write(ref settings, settings with { WindowRules = rules }), wheel,
+                    value => hooks.WheelTriggerModifiers = value,
+                    ResidentRuntime.TriggerModifiers(settings.WheelMouseTrigger),
+                    () => hooks.WheelTriggerGeneration);
             }, new SettingsWatcher(SettingsStores.PortablePath()),
             () => new SettingsLauncher(log).Open("--setup"), new SettingsWatcher(SettingsStores.DevicePath()),
             sync: new SettingsSyncService(SettingsStores.PortablePath(),

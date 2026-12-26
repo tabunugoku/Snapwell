@@ -23,6 +23,8 @@ internal sealed class WheelController : IDisposable
 {
     // ホイール 1 目盛りの回転量。高解像度のホイールは小さい値を分けて送るので、ためて数える。
     private const int WheelNotch = 120;
+    // ホールドで「動かした」とみなす距離 (DIP)。クリックの手ぶれで実行しない。
+    private const double HoldSlop = 8;
 
     private readonly object _gate = new();
     private readonly IWindowInspector _inspector;
@@ -41,6 +43,10 @@ internal sealed class WheelController : IDisposable
     private readonly uint _ownProcessId;
     private readonly Func<Vec2?> _cursor;
     private readonly Func<OverlayTheme> _theme;
+    private readonly Action<bool>? _trackPointer;
+    // 右ボタンを離して決める開き方と、押した位置。
+    private bool _holdRelease;
+    private Vec2 _holdOrigin;
     private bool _open;
     private nint _target;
     private MonitorArea? _monitor;
@@ -59,8 +65,9 @@ internal sealed class WheelController : IDisposable
         IWheelPresenter presenter, IZonePreview preview, WheelActions actions, WindowRestoreHistory history,
         Action<bool> capture, Action<IReadOnlyList<HotkeyBinding>> applyBindings,
         IReadOnlyList<HotkeyBinding> normalBindings, uint ownProcessId, Func<Vec2?> cursor,
-        Func<OverlayTheme>? theme = null, WindowTargetResolver? targets = null)
+        Func<OverlayTheme>? theme = null, WindowTargetResolver? targets = null, Action<bool>? trackPointer = null)
     {
+        _trackPointer = trackPointer;
         _inspector = inspector;
         _monitors = monitors;
         _settings = settings;
@@ -101,49 +108,138 @@ internal sealed class WheelController : IDisposable
     {
         lock (_gate)
         {
-            if (_disposed || !_enabled || _open)
+            if (!_disposed && _enabled && !_open)
             {
-                return;
-            }
-
-            var handle = _inspector.GetForegroundWindow();
-            if (handle == 0 || !_inspector.TryInspect(handle, out var window) || !_targets.Resolve(window).IsTarget ||
-                _cursor() is not { } cursor)
-            {
-                return;
-            }
-
-            var areas = Areas();
-            if (areas.Length == 0)
-            {
-                return;
-            }
-
-            _monitor = CommandPlanner.SelectMonitorAt(cursor, areas);
-            _center = WheelLayout.ClampCenter(cursor, _monitor.WorkArea, _monitor.Scale);
-            _openTheme = _theme();
-            _target = handle;
-            _hover = WheelAction.None;
-            _submenu = WheelSubmenu.None;
-            _ratio = WheelSplitRatio.OneHalf;
-            _hubHovered = false;
-            _pressed = false;
-            _wheelRemainder = 0;
-            _open = true;
-            try
-            {
-                _capture(true);
-                _applyBindings(_wheelBindings);
-                Draw();
-            }
-            catch
-            {
-                // 途中で失敗しても、ホイールの抑止とキーを残さない。
-                CloseCore();
-                throw;
+                OpenCore(null);
             }
         }
     }
+
+    /// <summary>右ボタンを押した位置へ開き、離すまで追う。開いていれば閉じて開き直す。</summary>
+    internal void OpenFromHold(Vec2 cursor, KeyModifiers held)
+    {
+        lock (_gate)
+        {
+            if (!_disposed && _enabled)
+            {
+                CloseCore();
+                OpenCore((cursor, held));
+            }
+        }
+    }
+
+    /// <summary>ホールド中のポインターを追う。描画の領域の外へ出ても届く。</summary>
+    internal void HandleGlobalMove(Vec2 position)
+    {
+        Guard(() =>
+        {
+            if (!_open || !_holdRelease)
+            {
+                return;
+            }
+
+            var hit = WheelLayout.HitTest(position, _center, _monitor!.Scale, _submenu);
+            Select(hit.Action, hit.Submenu, hit.IsHub);
+        });
+    }
+
+    /// <summary>解放を受け取れないホールドを、整列せずに閉じる。ホットキーで開いたホイールは残す。</summary>
+    internal void CancelHold()
+    {
+        Guard(() =>
+        {
+            if (_holdRelease)
+            {
+                CloseCore();
+            }
+        });
+    }
+
+    /// <summary>右ボタンを離した位置で確定する。中心・選択なし・動かしていない場合は取り消す。</summary>
+    internal void HandleTriggerRelease(Vec2 position)
+    {
+        Action? complete = null;
+        Guard(() =>
+        {
+            if (!_holdRelease || !ValidateTargetCore())
+            {
+                return;
+            }
+
+            var hit = WheelLayout.HitTest(position, _center, _monitor!.Scale, _submenu);
+            var dx = position.X - _holdOrigin.X;
+            var dy = position.Y - _holdOrigin.Y;
+            var slop = HoldSlop * _monitor.Scale;
+            // 画面の端では中心を寄せるので、動かさずに離しても扇形に当たる。表示していない操作は実行しない。
+            if (hit.Action != WheelAction.None && dx * dx + dy * dy > slop * slop)
+            {
+                Select(hit.Action, hit.Submenu);
+                complete = Confirm(hit.Action);
+            }
+
+            // サブメニューの親の上で離したときも、ボタンを押していないホイールを残さない。
+            CloseCore();
+        });
+
+        complete?.Invoke();
+    }
+
+    // ホールドでなければ現在のカーソルの位置へ開く。
+    private void OpenCore((Vec2 Cursor, KeyModifiers Held)? hold)
+    {
+        var handle = _inspector.GetForegroundWindow();
+        if (handle == 0 || !_inspector.TryInspect(handle, out var window) || !_targets.Resolve(window).IsTarget ||
+            (hold?.Cursor ?? _cursor()) is not { } cursor)
+        {
+            return;
+        }
+
+        var areas = Areas();
+        if (areas.Length == 0)
+        {
+            return;
+        }
+
+        _monitor = CommandPlanner.SelectMonitorAt(cursor, areas);
+        _center = WheelLayout.ClampCenter(cursor, _monitor.WorkArea, _monitor.Scale);
+        _openTheme = _theme();
+        _target = handle;
+        _hover = WheelAction.None;
+        _submenu = WheelSubmenu.None;
+        _ratio = WheelSplitRatio.OneHalf;
+        _hubHovered = false;
+        _pressed = false;
+        _wheelRemainder = 0;
+        _holdRelease = hold is not null;
+        _holdOrigin = cursor;
+        _open = true;
+        try
+        {
+            if (_holdRelease)
+            {
+                _trackPointer?.Invoke(true);
+            }
+
+            _capture(true);
+            _applyBindings(hold is { } held ? WithHeld(held.Held) : _wheelBindings);
+            Draw();
+        }
+        catch
+        {
+            // 途中で失敗しても、ホイールの抑止とキーを残さない。
+            CloseCore();
+            throw;
+        }
+    }
+
+    // 修飾キーを押したままの Esc や矢印が、OS やアプリのショートカットにならないようにする。
+    // 照合は先勝ちなので、開閉やランチャーのキーを含む元の割り当てを前に置く。
+    private IReadOnlyList<HotkeyBinding> WithHeld(KeyModifiers held) =>
+    [
+        .. _wheelBindings,
+        .. _wheelBindings.Where(binding => WheelInputBindings.Contains(binding.Id))
+            .Select(binding => binding with { Modifiers = binding.Modifiers | held }),
+    ];
 
     /// <summary>ホイールの入力なら処理して true を返す。ランチャーを開くキーは閉じるだけにして false を返す。</summary>
     internal bool Handle(KeyChord chord)
@@ -661,6 +757,7 @@ internal sealed class WheelController : IDisposable
         _hover = WheelAction.None;
         _submenu = WheelSubmenu.None;
         _pressed = false;
+        _holdRelease = false;
         // スクロールできないままにしないよう、抑止の解除を最初に行う。
         try
         {
@@ -670,12 +767,19 @@ internal sealed class WheelController : IDisposable
         {
             try
             {
-                _applyBindings(_enabled ? _normalBindings : _pausedBindings);
+                _trackPointer?.Invoke(false);
             }
             finally
             {
-                _preview.Hide();
-                _presenter.Hide();
+                try
+                {
+                    _applyBindings(_enabled ? _normalBindings : _pausedBindings);
+                }
+                finally
+                {
+                    _preview.Hide();
+                    _presenter.Hide();
+                }
             }
         }
     }
