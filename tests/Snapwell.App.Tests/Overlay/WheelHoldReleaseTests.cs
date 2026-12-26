@@ -314,7 +314,7 @@ public sealed class WheelHoldReleaseTests
             Launcher = new(Inspector, monitors, () => options, new RecordingPresenter(), hotkeys.Place,
                 value => Applied = value, bindings, 999);
             wheel = Wheel = new(Inspector, monitors, () => options, new Presenter(), Preview,
-                new(hotkeys.Place, hotkeys.PlaceRestored, command => hotkeys.Handle(new((int)command))),
+                new(hotkeys.Place, hotkeys.PlaceRestored, hotkeys.ExecuteForTarget),
                 new WindowRestoreHistory(), value => Capture = value, value => Applied = value, bindings, 999,
                 () => new Vec2(CenterX, CenterY), () => OverlayTheme.Light,
                 trackPointer: value => Tracking = value);

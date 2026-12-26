@@ -19,7 +19,8 @@ internal sealed class HotkeyCommandExecutor(IWindowInspector inspector, IMonitor
     IMotionEngine motion, IWindowPositionApi positionApi, Func<PortableSettings> settings,
     Func<bool> enabled, Action toggleEnabled, uint ownProcessId, Action? openLauncher = null,
     Func<Vec2?>? cursorPosition = null, Func<nint, IReadOnlyList<PixelRect>>? neighbors = null,
-    WindowTargetResolver? targets = null, Action? openWheel = null, WindowRestoreHistory? history = null)
+    WindowTargetResolver? targets = null, Action? openWheel = null, WindowRestoreHistory? history = null,
+    Action<nint>? openLauncherFor = null)
 {
     private readonly object _gate = new();
     private readonly WindowTargetResolver _targets = targets ?? new(new Win32ProcessNameSource(), settings, ownProcessId);
@@ -34,9 +35,14 @@ internal sealed class HotkeyCommandExecutor(IWindowInspector inspector, IMonitor
         }
     }
 
-    internal void Handle(KeyChord chord)
+    internal void Handle(KeyChord chord) => Dispatch((WindowCommand)chord.Id, null);
+
+    /// <summary>前面ではなく指定したウィンドウを対象に、キー操作と同じ経路で実行する。</summary>
+    internal void ExecuteForTarget(WindowCommand command, nint handle) => Dispatch(command, handle);
+
+    // selected が null なら、実行の時点の前面ウィンドウを対象にする。
+    private void Dispatch(WindowCommand command, nint? selected)
     {
-        var command = (WindowCommand)chord.Id;
         if (Volatile.Read(ref _stopped) || !Enum.IsDefined(command))
         {
             return;
@@ -55,7 +61,15 @@ internal sealed class HotkeyCommandExecutor(IWindowInspector inspector, IMonitor
 
         if (command == WindowCommand.OpenLauncher)
         {
-            openLauncher?.Invoke();
+            if (selected is { } handle)
+            {
+                openLauncherFor?.Invoke(handle);
+            }
+            else
+            {
+                openLauncher?.Invoke();
+            }
+
             return;
         }
 
@@ -67,7 +81,7 @@ internal sealed class HotkeyCommandExecutor(IWindowInspector inspector, IMonitor
 
         if (TryGetArrangeLayout(command, out var layout))
         {
-            Arrange(layout);
+            Arrange(layout, selected);
             return;
         }
 
@@ -83,11 +97,64 @@ internal sealed class HotkeyCommandExecutor(IWindowInspector inspector, IMonitor
             return;
         }
 
-        Execute(command, inspector.GetForegroundWindow());
+        Execute(command, selected ?? inspector.GetForegroundWindow());
     }
 
     internal void Place(nint handle, PixelRect target, PixelRect workArea) =>
         Execute(default, handle, target, workArea);
+
+    /// <summary>ホイールの最小化・常に手前・閉じる操作を、専用のスレッドで送る。</summary>
+    internal void RunWindowAction(nint handle, WheelAction action)
+    {
+        if (Volatile.Read(ref _stopped) || !enabled() || handle == 0 || !inspector.TryInspect(handle, out var window) ||
+            !_targets.Resolve(window).IsTarget)
+        {
+            return;
+        }
+
+        Func<nint, bool>? run = action switch
+        {
+            WheelAction.Minimize => positionApi.Minimize,
+            WheelAction.ToggleTopMost => positionApi.ToggleTopMost,
+            WheelAction.CloseWindow => positionApi.CloseWindow,
+            _ => null,
+        };
+        if (run is null)
+        {
+            return;
+        }
+
+        // 応答しないアプリへの呼び出しが戻らなくても、入力の配送を止めない。
+        new Thread(() =>
+        {
+            try
+            {
+                run(handle);
+            }
+            catch (Exception)
+            {
+                // 閉じたウィンドウなどの失敗を背景スレッドの外へ出さない。
+            }
+        })
+        {
+            IsBackground = true,
+            Name = $"Snapwell window action {handle}",
+        }.Start();
+    }
+
+    /// <summary>隣接吸着の配置先を、実行と同じ計画で返す。予告できない場合は null。</summary>
+    internal PixelRect? PreviewAdjacent(nint handle, WindowCommand command)
+    {
+        // 最大化中は解除してから計画するので、今の寸法からは予告できない。
+        if (Direction(command) is not { } direction || !inspector.TryInspect(handle, out var window) ||
+            window.IsMaximized)
+        {
+            return null;
+        }
+
+        var areas = monitors.GetMonitors().Select(monitor => monitor.ToMonitorArea()).ToArray();
+        return areas.Length == 0 ? null : PlanAdjacent(direction, window, settings(), areas).Target;
+    }
 
     /// <summary>スナップ前の矩形へ戻す。戻す移動は復元の履歴に残さない。</summary>
     internal void PlaceRestored(nint handle, PixelRect target, PixelRect workArea)
@@ -160,14 +227,14 @@ internal sealed class HotkeyCommandExecutor(IWindowInspector inspector, IMonitor
         }
     }
 
-    private void Arrange(ArrangeLayout layout)
+    private void Arrange(ArrangeLayout layout, nint? selected)
     {
         if (Volatile.Read(ref _stopped) || !enabled())
         {
             return;
         }
 
-        var foregroundHandle = inspector.GetForegroundWindow();
+        var foregroundHandle = selected ?? inspector.GetForegroundWindow();
         if (foregroundHandle == 0 || !inspector.TryInspect(foregroundHandle, out var foreground) ||
             !_targets.Resolve(foreground).IsTarget)
         {
@@ -314,6 +381,23 @@ internal sealed class HotkeyCommandExecutor(IWindowInspector inspector, IMonitor
         }
     }
 
+    private static AdjacentDirection? Direction(WindowCommand command) => command switch
+    {
+        WindowCommand.SnapAdjacentLeft => AdjacentDirection.Left,
+        WindowCommand.SnapAdjacentRight => AdjacentDirection.Right,
+        WindowCommand.SnapAdjacentUp => AdjacentDirection.Up,
+        WindowCommand.SnapAdjacentDown => AdjacentDirection.Down,
+        _ => null,
+    };
+
+    private (PixelRect? Target, PixelRect WorkArea) PlanAdjacent(AdjacentDirection direction, WindowSnapshot window,
+        PortableSettings options, MonitorArea[] areas)
+    {
+        var monitor = CommandPlanner.SelectMonitor(window.VisualBounds, areas);
+        return (AdjacentSnapPlanner.Plan(direction, window.VisualBounds, neighbors?.Invoke(window.Handle) ?? [],
+            monitor, MonitorGridResolver.Spacing(options, monitor.Id).ToPhysical(monitor.Scale)), monitor.WorkArea);
+    }
+
     private void PlanAndRequest(WindowCommand command, WindowSnapshot window, WindowTarget resolved,
         PixelRect? selected, PixelRect? area, bool record, PixelRect? maximized = null)
     {
@@ -322,14 +406,7 @@ internal sealed class HotkeyCommandExecutor(IWindowInspector inspector, IMonitor
         MonitorArea[]? cachedAreas = null;
         MonitorArea[] Areas() => cachedAreas ??=
             monitors.GetMonitors().Select(monitor => monitor.ToMonitorArea()).ToArray();
-        var direction = command switch
-        {
-            WindowCommand.SnapAdjacentLeft => AdjacentDirection.Left,
-            WindowCommand.SnapAdjacentRight => AdjacentDirection.Right,
-            WindowCommand.SnapAdjacentUp => AdjacentDirection.Up,
-            WindowCommand.SnapAdjacentDown => AdjacentDirection.Down,
-            _ => (AdjacentDirection?)null,
-        };
+        var direction = Direction(command);
         PixelRect? target;
         if (selected is null && direction is { } adjacent)
         {
@@ -339,10 +416,8 @@ internal sealed class HotkeyCommandExecutor(IWindowInspector inspector, IMonitor
                 return;
             }
 
-            var monitor = CommandPlanner.SelectMonitor(window.VisualBounds, areas);
-            target = AdjacentSnapPlanner.Plan(adjacent, window.VisualBounds, neighbors?.Invoke(window.Handle) ?? [],
-                monitor, MonitorGridResolver.Spacing(options, monitor.Id).ToPhysical(monitor.Scale));
-            area ??= monitor.WorkArea;
+            (target, var work) = PlanAdjacent(adjacent, window, options, areas);
+            area ??= work;
         }
         else
         {

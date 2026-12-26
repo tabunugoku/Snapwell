@@ -151,29 +151,6 @@
                                Style="{StaticResource SnapwellHintTextStyle}" />
                 </StackPanel>
             </Border>
-            <TextBlock l:Loc.Uid="Launcher_WheelTitle" Style="{StaticResource SnapwellGroupTitleStyle}" />
-            <Border Style="{StaticResource SnapwellRowsBorderStyle}">
-                <Grid Style="{StaticResource SnapwellRowGridStyle}">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
-                    <StackPanel VerticalAlignment="Center">
-                        <TextBlock l:Loc.Uid="Launcher_WheelTriggerTitle"
-                                   Style="{StaticResource SnapwellRowTitleStyle}" />
-                        <TextBlock l:Loc.Uid="Launcher_WheelTriggerDescription" TextWrapping="Wrap"
-                                   Style="{StaticResource SnapwellRowDescriptionStyle}" />
-                    </StackPanel>
-                    <ComboBox l:Loc.Uid="Launcher_WheelTriggerBox" x:Name="WheelTriggerBox" Grid.Column="1"
-                              Width="240" VerticalAlignment="Center"
-                              SelectionChanged="WheelTrigger_SelectionChanged">
-                        <ComboBoxItem l:Loc.Uid="Launcher_WheelTriggerOff" />
-                        <ComboBoxItem l:Loc.Uid="Launcher_WheelTriggerAlt" />
-                        <ComboBoxItem l:Loc.Uid="Launcher_WheelTriggerCtrlAlt" />
-                        <ComboBoxItem l:Loc.Uid="Launcher_WheelTriggerShiftAlt" />
-                    </ComboBox>
-                </Grid>
-            </Border>
         </StackPanel>
     </ScrollViewer>
 </Page>

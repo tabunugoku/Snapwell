@@ -1,0 +1,110 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Page xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:l="using:Snapwell.Settings.Localization"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      x:Class="Snapwell.Settings.Pages.WheelPage">
+    <Page.Resources>
+        <!-- 図はコードで組み立てる。テーマの切り替えに追従するよう、色は Style の ThemeResource で持つ。 -->
+        <Style x:Key="SlotInnerStyle" TargetType="Path">
+            <Setter Property="Fill" Value="{ThemeResource SnapwellSurfaceBrush}" />
+            <Setter Property="Stroke" Value="{ThemeResource SnapwellBorderStrongBrush}" />
+            <Setter Property="StrokeThickness" Value="1" />
+        </Style>
+        <Style x:Key="SlotOuterStyle" TargetType="Path">
+            <Setter Property="Fill" Value="{ThemeResource SnapwellSurface2Brush}" />
+            <Setter Property="Stroke" Value="{ThemeResource SnapwellBorderStrongBrush}" />
+            <Setter Property="StrokeThickness" Value="1" />
+        </Style>
+        <Style x:Key="SlotSelectedStyle" TargetType="Path">
+            <Setter Property="Fill" Value="{ThemeResource SnapwellInkBrush}" />
+            <Setter Property="Stroke" Value="{ThemeResource SnapwellInkBrush}" />
+            <Setter Property="StrokeThickness" Value="1" />
+        </Style>
+        <Style x:Key="SlotLabelStyle" TargetType="TextBlock">
+            <Setter Property="FontFamily" Value="{StaticResource SnapwellUiFontFamily}" />
+            <Setter Property="FontSize" Value="10" />
+            <Setter Property="Foreground" Value="{ThemeResource SnapwellTextBrush}" />
+            <Setter Property="TextAlignment" Value="Center" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="MaxLines" Value="3" />
+            <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style x:Key="SlotLabelSelectedStyle" TargetType="TextBlock" BasedOn="{StaticResource SlotLabelStyle}">
+            <Setter Property="Foreground" Value="{ThemeResource SnapwellInkTextBrush}" />
+        </Style>
+    </Page.Resources>
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Padding="32,32,32,40">
+            <TextBlock l:Loc.Uid="Wheel_Title" Style="{StaticResource SnapwellPageTitleStyle}" />
+            <TextBlock l:Loc.Uid="Wheel_Lead" Style="{StaticResource SnapwellLeadTextStyle}" />
+            <TextBlock l:Loc.Uid="Wheel_LaunchTitle" Style="{StaticResource SnapwellGroupTitleStyle}" />
+            <Border Style="{StaticResource SnapwellRowsBorderStyle}">
+                <StackPanel>
+                    <Grid Style="{StaticResource SnapwellRowGridStyle}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock l:Loc.Uid="Wheel_TriggerTitle" Style="{StaticResource SnapwellRowTitleStyle}" />
+                            <TextBlock l:Loc.Uid="Wheel_TriggerDescription"
+                                       Style="{StaticResource SnapwellRowDescriptionStyle}" />
+                        </StackPanel>
+                        <ComboBox l:Loc.Uid="Wheel_TriggerBox" x:Name="TriggerBox" Grid.Column="1" Width="240"
+                                  VerticalAlignment="Center" SelectionChanged="Trigger_SelectionChanged">
+                            <ComboBoxItem l:Loc.Uid="Wheel_TriggerOff" />
+                            <ComboBoxItem l:Loc.Uid="Wheel_TriggerAlt" />
+                            <ComboBoxItem l:Loc.Uid="Wheel_TriggerCtrlAlt" />
+                            <ComboBoxItem l:Loc.Uid="Wheel_TriggerShiftAlt" />
+                        </ComboBox>
+                    </Grid>
+                    <Border Style="{StaticResource SnapwellRowDividerStyle}" />
+                    <Grid Style="{StaticResource SnapwellRowGridStyle}">
+                        <StackPanel>
+                            <TextBlock l:Loc.Uid="Wheel_HotkeyTitle" Style="{StaticResource SnapwellRowTitleStyle}" />
+                            <TextBlock x:Name="HotkeyHint" Style="{StaticResource SnapwellRowDescriptionStyle}" />
+                        </StackPanel>
+                    </Grid>
+                </StackPanel>
+            </Border>
+            <TextBlock l:Loc.Uid="Wheel_SlotsTitle" Style="{StaticResource SnapwellGroupTitleStyle}" />
+            <Border Style="{StaticResource SnapwellRowsBorderStyle}">
+                <StackPanel>
+                    <Grid Style="{StaticResource SnapwellRowGridStyle}">
+                        <StackPanel Spacing="12">
+                            <TextBlock l:Loc.Uid="Wheel_SlotsDescription"
+                                       Style="{StaticResource SnapwellRowDescriptionStyle}" />
+                            <!-- 図は視覚的な近道。キーボードと読み上げは、下の位置の一覧で同じ区画を選ぶ。 -->
+                            <Canvas x:Name="Diagram" Width="420" Height="420" HorizontalAlignment="Center" />
+                        </StackPanel>
+                    </Grid>
+                    <Border Style="{StaticResource SnapwellRowDividerStyle}" />
+                    <Grid Style="{StaticResource SnapwellRowGridStyle}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock l:Loc.Uid="Wheel_SlotTitle" VerticalAlignment="Center"
+                                   Style="{StaticResource SnapwellRowTitleStyle}" />
+                        <ComboBox l:Loc.Uid="Wheel_SlotBox" x:Name="SlotBox" Grid.Column="1" Width="240"
+                                  VerticalAlignment="Center" SelectionChanged="Slot_SelectionChanged" />
+                    </Grid>
+                    <Border Style="{StaticResource SnapwellRowDividerStyle}" />
+                    <Grid Style="{StaticResource SnapwellRowGridStyle}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock l:Loc.Uid="Wheel_ActionTitle" VerticalAlignment="Center"
+                                   Style="{StaticResource SnapwellRowTitleStyle}" />
+                        <ComboBox l:Loc.Uid="Wheel_ActionBox" x:Name="ActionBox" Grid.Column="1" Width="240"
+                                  VerticalAlignment="Center" SelectionChanged="Action_SelectionChanged" />
+                    </Grid>
+                </StackPanel>
+            </Border>
+            <Button l:Loc.Uid="Wheel_Reset" Margin="0,12,0,0" Style="{StaticResource SnapwellActionButtonStyle}"
+                    Click="Reset_Click" />
+        </StackPanel>
+    </ScrollViewer>
+</Page>

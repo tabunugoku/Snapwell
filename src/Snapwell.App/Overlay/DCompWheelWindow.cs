@@ -14,7 +14,7 @@ using Windows.Win32.UI.WindowsAndMessaging;
 
 namespace Snapwell.App.Overlay;
 
-/// <summary>出現とサブメニュー展開を臨界減衰のばねで進める。</summary>
+/// <summary>出現・サブメニュー展開・ホバーのせり出しを臨界減衰のばねで進める。</summary>
 internal sealed class WheelAnimator
 {
     private const double Mass = 1;
@@ -22,11 +22,13 @@ internal sealed class WheelAnimator
     private const double DampingRatio = 1;
     private ScalarSpring _appear = Create(1);
     private ScalarSpring _expand = Create(1);
+    private ScalarSpring _pop = Create(1);
     private WheelSubmenu _submenu;
+    private WheelAction _hover;
     private bool _visible;
 
     /// <summary>ばねが目標に届いていないか。false の間は描き直さない。</summary>
-    internal bool IsAnimating => !(_appear.IsSettled && _expand.IsSettled);
+    internal bool IsAnimating => !(_appear.IsSettled && _expand.IsSettled && _pop.IsSettled);
 
     /// <summary>新しい表示内容に合わせて、ばねを始め直す。reduce なら目標の値で止める。</summary>
     internal void Update(WheelScene scene, bool reduce)
@@ -42,14 +44,22 @@ internal sealed class WheelAnimator
             _expand = Create(reduce || _submenu == WheelSubmenu.None ? 1 : 0);
         }
 
+        if (scene.Hover != _hover)
+        {
+            _hover = scene.Hover;
+            _pop = Create(reduce || _hover == WheelAction.None ? 1 : 0);
+        }
+
         if (reduce)
         {
             _appear = Create(1);
             _expand = Create(1);
+            _pop = Create(1);
         }
 
         _appear.Retarget(1);
         _expand.Retarget(1);
+        _pop.Retarget(1);
         _visible = true;
     }
 
@@ -57,6 +67,7 @@ internal sealed class WheelAnimator
     {
         _appear.Advance(seconds);
         _expand.Advance(seconds);
+        _pop.Advance(seconds);
     }
 
     /// <summary>次の表示を最初から始める。</summary>
@@ -64,12 +75,19 @@ internal sealed class WheelAnimator
     {
         _visible = false;
         _submenu = WheelSubmenu.None;
+        _hover = WheelAction.None;
         _appear = Create(1);
         _expand = Create(1);
+        _pop = Create(1);
     }
 
     internal WheelScene Apply(WheelScene scene) =>
-        scene with { AppearProgress = _appear.Position, SubmenuProgress = _expand.Position };
+        scene with
+        {
+            AppearProgress = _appear.Position,
+            SubmenuProgress = _expand.Position,
+            HoverPopProgress = _pop.Position,
+        };
 
     private static ScalarSpring Create(double position)
     {

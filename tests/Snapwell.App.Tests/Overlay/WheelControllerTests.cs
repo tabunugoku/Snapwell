@@ -324,8 +324,8 @@ public sealed class WheelControllerTests
         var center = frame.Width / 2;
         byte Alpha(int dx, int dy) => frame.Pixels[((center + dy) * frame.Width + center + dx) * 4 + 3];
 
-        // 中央は見えないが、クリックは受け取る。円の外は背後へ通す。
-        Assert.Equal(1, Alpha(0, 0));
+        // 中央は × と透ける面だけで、クリックは受け取る。円の外は背後へ通す。
+        Assert.True(Alpha(0, 0) >= 1);
         Assert.Equal(0, Alpha(-center, -center));
         Assert.Equal(255, Alpha(-75, 25));
         Assert.Equal(255, Alpha(0, 255));
@@ -551,7 +551,7 @@ public sealed class WheelControllerTests
             var bindings = HotkeyBindingsBuilder.Build(DefaultHotkeys.Create()).Bindings;
             Wheel = new(Inspector, monitors, () => Options, Presenter, Preview,
                 new((handle, target, _) => Placed.Add((handle, target)),
-                    (handle, target, _) => Placed.Add((handle, target)), Ran.Add),
+                    (handle, target, _) => Placed.Add((handle, target)), (command, _) => Ran.Add(command)),
                 History, value => Capture = value, value => Applied = value, bindings, 999, () => Center,
                 () => OverlayTheme.Light);
         }
@@ -612,7 +612,7 @@ public sealed class WheelControllerTests
             Launcher = new(Inspector, monitors, () => options, new RecordingPresenter(), hotkeys.Place,
                 value => Applied = value, bindings, 999);
             wheel = Wheel = new(Inspector, monitors, () => options, new Presenter(), new Preview(),
-                new(hotkeys.Place, hotkeys.PlaceRestored, command => hotkeys.Handle(new((int)command))), History,
+                new(hotkeys.Place, hotkeys.PlaceRestored, hotkeys.ExecuteForTarget), History,
                 value => Capture = value, value => Applied = value, bindings, 999, () => new Vec2(960, 520),
                 () => OverlayTheme.Light);
             Runtime = new(drag, hotkeys, Motion, bindings, value => Applied = value, Launcher, wheel: Wheel);

@@ -16,6 +16,8 @@
   "Transfer.Diff.ReduceMotion": "Reduce motion",
   "Transfer.Diff.ResizeTiming": "Size change timing",
   "Transfer.Diff.WheelMouseTrigger": "Snap Wheel mouse trigger",
+  "Transfer.Diff.WheelInnerSlots": "Snap Wheel inner ring slots",
+  "Transfer.Diff.WheelOuterSlots": "Snap Wheel outer ring slots",
   "Transfer.Timing.OnLand": "Change on landing",
   "Transfer.Timing.WhileMoving": "Change while moving",
   "Transfer.Diff.ShowZonePreview": "Zone preview",

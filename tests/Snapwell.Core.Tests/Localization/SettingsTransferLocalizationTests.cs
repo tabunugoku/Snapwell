@@ -4,6 +4,7 @@ using Snapwell.Core.Localization;
 using Snapwell.Core.Rules;
 using Snapwell.Core.Settings;
 using Snapwell.Core.Snapping;
+using Snapwell.Core.Wheel;
 
 namespace Snapwell.Core.Tests.Localization;
 
@@ -201,6 +202,8 @@ public sealed class SettingsTransferLocalizationTests : IDisposable
             ReduceMotion = true,
             ResizeTiming = SizeChangeTiming.WhileMoving,
             WheelMouseTrigger = WheelMouseTrigger.Off,
+            WheelInnerSlots = [WheelAction.None, .. WheelLayout.DefaultInnerSlots.Skip(1)],
+            WheelOuterSlots = [WheelAction.Minimize, .. WheelLayout.DefaultOuterSlots.Skip(1)],
             ShowZonePreview = false,
             MagnetStrength = 1.2,
             SnapRadius = 40,

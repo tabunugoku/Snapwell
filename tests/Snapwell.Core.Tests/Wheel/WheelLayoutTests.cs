@@ -154,4 +154,72 @@ public sealed class WheelLayoutTests
         Assert.Equal(19, WheelLayout.Sectors(WheelSubmenu.Thirds).Count);
         Assert.Equal(20, WheelLayout.Sectors(WheelSubmenu.DisplayLayouts).Count);
     }
+
+    [Fact]
+    public void ThirdsMovedToTheTopExpandsAboveFromLeftToRight()
+    {
+        WheelAction[] outer = [WheelAction.Thirds, .. WheelLayout.DefaultOuterSlots.Skip(1).Take(5),
+            WheelAction.Fill, WheelAction.DisplayLayouts];
+        WheelHit At(double degrees, double radius, WheelSubmenu open) => WheelLayout.HitTest(
+            new(_center.X + radius * Math.Cos(degrees * Math.PI / 180),
+                _center.Y + radius * Math.Sin(degrees * Math.PI / 180)), _center, 1, open, outer: outer);
+
+        Assert.Equal(WheelSubmenu.Thirds, At(-90, 125, WheelSubmenu.None).Submenu);
+        Assert.Equal(WheelAction.LeftThird, At(-120, 180, WheelSubmenu.Thirds).Action);
+        Assert.Equal(WheelAction.CenterThird, At(-90, 180, WheelSubmenu.Thirds).Action);
+        Assert.Equal(WheelAction.RightThird, At(-60, 180, WheelSubmenu.Thirds).Action);
+        Assert.True(At(180, 180, WheelSubmenu.Thirds).IsOutside);
+        var sub = WheelLayout.Sectors(WheelSubmenu.Thirds, outer: outer)
+            .Where(shape => shape.InnerRadius >= WheelLayout.SubStart).ToArray();
+        Assert.Equal(-135, sub[0].StartDegrees);
+        Assert.Equal(90, sub.Sum(shape => shape.SweepDegrees));
+    }
+
+    [Fact]
+    public void SubmenuWithoutAParentInTheOuterRingDoesNotExpand()
+    {
+        var outer = Enumerable.Repeat(WheelAction.Fill, WheelLayout.SlotCount).ToArray();
+
+        Assert.Equal(16, WheelLayout.Sectors(WheelSubmenu.Thirds, outer: outer).Count);
+        Assert.Null(WheelLayout.SubmenuDegrees(WheelSubmenu.Thirds, outer));
+        Assert.True(WheelLayout.HitTest(new(_center.X - 180, _center.Y), _center, 1, WheelSubmenu.Thirds,
+            outer: outer).IsOutside);
+    }
+
+    [Theory]
+    [InlineData(60)]
+    [InlineData(125)]
+    public void EmptySlotsAreReportedAsBlankWithoutAnAction(double radius)
+    {
+        var slots = Enumerable.Repeat(WheelAction.None, WheelLayout.SlotCount).ToArray();
+        var hit = WheelLayout.HitTest(new(_center.X + radius, _center.Y), _center, 1, WheelSubmenu.None,
+            slots, slots);
+
+        Assert.Equal(WheelAction.None, hit.Action);
+        Assert.True(hit.IsBlank);
+        Assert.False(hit.IsHub);
+        Assert.False(hit.IsOutside);
+    }
+
+    [Fact]
+    public void AssignableActionsCoverEveryActionOnce() => Assert.Equal(
+        Enum.GetValues<WheelAction>().Order(), WheelLayout.AssignableActions.Order());
+
+    [Theory]
+    [InlineData(WheelAction.LeftTwoThirds, 0, 2.0 / 3)]
+    [InlineData(WheelAction.RightTwoThirds, 1.0 / 3, 1)]
+    public void TwoThirdsActionsHaveFixedFractions(WheelAction action, double from, double to)
+    {
+        var part = WheelLayout.Fractions(action, WheelSplitRatio.OneThird)!.Value;
+
+        Assert.Equal((from, to, 0.0, 1.0), part);
+    }
+
+    [Fact]
+    public void LabelMovesAboveTheWheelOnRequest()
+    {
+        var above = WheelLayout.LabelRect(_center, 1, above: true);
+
+        Assert.True(above.Bottom <= _center.Y - WheelLayout.OuterEnd);
+    }
 }

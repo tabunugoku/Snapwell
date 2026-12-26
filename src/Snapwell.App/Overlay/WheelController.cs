@@ -14,9 +14,13 @@ using Snapwell.Platform.Windows;
 
 namespace Snapwell.App.Overlay;
 
-/// <summary>ホイールが呼び出す、ウィンドウの移動と整列の実行先。</summary>
+/// <summary>
+/// ホイールが呼び出す、ウィンドウの移動と整列の実行先。Run と Window は開いた時の対象に働く。Window は移動しない操作 (最小化など)、
+/// Preview は実行側でないと決まらない配置先 (隣接吸着) を返す。
+/// </summary>
 internal sealed record WheelActions(Action<nint, PixelRect, PixelRect> Place,
-    Action<nint, PixelRect, PixelRect> PlaceRestored, Action<WindowCommand> Run);
+    Action<nint, PixelRect, PixelRect> PlaceRestored, Action<WindowCommand, nint> Run,
+    Action<nint, WheelAction>? Window = null, Func<nint, WindowCommand, PixelRect?>? Preview = null);
 
 /// <summary>キー・ポインターの入力を直列化し、ホイールの対象と選択を所有する。</summary>
 internal sealed class WheelController : IDisposable
@@ -56,6 +60,10 @@ internal sealed class WheelController : IDisposable
     private WheelSubmenu _submenu;
     private WheelSplitRatio _ratio;
     private bool _hubHovered;
+    private bool _blankHovered;
+    // 開いている間に設定が変わっても、表示と判定がずれないように開いた時点の割り当てを使う。
+    private WheelAction[] _inner = [];
+    private WheelAction[] _outer = [];
     private bool _pressed;
     private int _wheelRemainder;
     private bool _enabled = true;
@@ -138,8 +146,8 @@ internal sealed class WheelController : IDisposable
                 return;
             }
 
-            var hit = WheelLayout.HitTest(position, _center, _monitor!.Scale, _submenu);
-            Select(hit.Action, hit.Submenu, hit.IsHub);
+            var hit = Hit(position);
+            Select(hit.Action, hit.Submenu, hit.IsHub, hit.IsBlank);
         });
     }
 
@@ -166,10 +174,10 @@ internal sealed class WheelController : IDisposable
                 return;
             }
 
-            var hit = WheelLayout.HitTest(position, _center, _monitor!.Scale, _submenu);
+            var hit = Hit(position);
             var dx = position.X - _holdOrigin.X;
             var dy = position.Y - _holdOrigin.Y;
-            var slop = HoldSlop * _monitor.Scale;
+            var slop = HoldSlop * _monitor!.Scale;
             // 画面の端では中心を寄せるので、動かさずに離しても扇形に当たる。表示していない操作は実行しない。
             if (hit.Action != WheelAction.None && dx * dx + dy * dy > slop * slop)
             {
@@ -208,6 +216,10 @@ internal sealed class WheelController : IDisposable
         _submenu = WheelSubmenu.None;
         _ratio = WheelSplitRatio.OneHalf;
         _hubHovered = false;
+        _blankHovered = false;
+        var options = _settings();
+        _inner = WheelLayout.NormalizeSlots(options.WheelInnerSlots, outer: false);
+        _outer = WheelLayout.NormalizeSlots(options.WheelOuterSlots, outer: true);
         _pressed = false;
         _wheelRemainder = 0;
         _holdRelease = hold is not null;
@@ -281,6 +293,13 @@ internal sealed class WheelController : IDisposable
                     CloseCore();
                     break;
                 case WheelInput.Accept:
+                    // 空きスロットの確定は、何も実行しない取り消し。
+                    if (_blankHovered)
+                    {
+                        CloseCore();
+                        break;
+                    }
+
                     complete = Confirm(_hover);
                     break;
                 case WheelInput.Left:
@@ -296,39 +315,31 @@ internal sealed class WheelController : IDisposable
                     Select(Arrow(_hover, WheelAction.BottomHalf), WheelSubmenu.None);
                     break;
                 case WheelInput.Fill:
-                    complete = Confirm(WheelAction.Fill);
+                    complete = ConfirmAssigned(WheelAction.Fill);
                     break;
                 case WheelInput.Center:
-                    complete = Confirm(WheelAction.Center);
+                    complete = ConfirmAssigned(WheelAction.Center);
                     break;
                 case WheelInput.Restore:
-                    complete = Confirm(WheelAction.Restore);
+                    complete = ConfirmAssigned(WheelAction.Restore);
                     break;
                 case WheelInput.NextMonitor:
-                    complete = Confirm(WheelAction.NextMonitor);
+                    complete = ConfirmAssigned(WheelAction.NextMonitor);
                     break;
                 case WheelInput.Grow:
-                    complete = Confirm(WheelAction.GrowUniform);
+                    complete = ConfirmAssigned(WheelAction.GrowUniform);
                     break;
                 case WheelInput.Shrink:
-                    complete = Confirm(WheelAction.ShrinkUniform);
+                    complete = ConfirmAssigned(WheelAction.ShrinkUniform);
                     break;
                 case WheelInput.Thirds:
-                    Select(_hover switch
-                    {
-                        WheelAction.LeftThird => WheelAction.CenterThird,
-                        WheelAction.CenterThird => WheelAction.RightThird,
-                        _ => WheelAction.LeftThird,
-                    }, WheelSubmenu.Thirds);
+                    Cycle(WheelAction.Thirds, WheelSubmenu.Thirds,
+                        [WheelAction.LeftThird, WheelAction.CenterThird, WheelAction.RightThird]);
                     break;
                 case WheelInput.Layouts:
-                    Select(_hover switch
-                    {
-                        WheelAction.ArrangeColumns => WheelAction.ArrangeRows,
-                        WheelAction.ArrangeRows => WheelAction.ArrangeGrid,
-                        WheelAction.ArrangeGrid => WheelAction.ArrangeMainAndStack,
-                        _ => WheelAction.ArrangeColumns,
-                    }, WheelSubmenu.DisplayLayouts);
+                    Cycle(WheelAction.DisplayLayouts, WheelSubmenu.DisplayLayouts,
+                        [WheelAction.ArrangeColumns, WheelAction.ArrangeRows, WheelAction.ArrangeGrid,
+                            WheelAction.ArrangeMainAndStack]);
                     break;
             }
 
@@ -378,7 +389,7 @@ internal sealed class WheelController : IDisposable
             }
 
             if (button.Button == MouseButtonKind.Right ||
-                WheelLayout.HitTest(new(button.X, button.Y), _center, _monitor!.Scale, _submenu).IsOutside)
+                Hit(new(button.X, button.Y)).IsOutside)
             {
                 CloseCore();
             }
@@ -468,22 +479,22 @@ internal sealed class WheelController : IDisposable
                     return;
                 }
 
-                var hit = WheelLayout.HitTest(pointer.Position, _center, _monitor!.Scale, _submenu);
+                var hit = Hit(pointer.Position);
                 switch (pointer.Kind)
                 {
                     case OverlayPointerKind.RightDown:
                         CloseCore();
                         break;
                     case OverlayPointerKind.Move:
-                        Select(hit.Action, hit.Submenu, hit.IsHub);
+                        Select(hit.Action, hit.Submenu, hit.IsHub, hit.IsBlank);
                         break;
                     case OverlayPointerKind.Down:
-                        Select(hit.Action, hit.Submenu, hit.IsHub);
+                        Select(hit.Action, hit.Submenu, hit.IsHub, hit.IsBlank);
                         _pressed = true;
                         break;
                     case OverlayPointerKind.Up when _pressed:
                         _pressed = false;
-                        if (hit.IsHub || hit.IsOutside)
+                        if (hit.IsHub || hit.IsOutside || hit.IsBlank)
                         {
                             CloseCore();
                         }
@@ -528,6 +539,26 @@ internal sealed class WheelController : IDisposable
         }
     }
 
+    private WheelHit Hit(Vec2 position) =>
+        WheelLayout.HitTest(position, _center, _monitor!.Scale, _submenu, _inner, _outer);
+
+    private bool IsAssigned(WheelAction action) => _inner.Contains(action) || _outer.Contains(action);
+
+    // 1 文字のキーは、割り当てのある操作だけに効かせる。
+    private Action? ConfirmAssigned(WheelAction action) => IsAssigned(action) ? Confirm(action) : null;
+
+    // サブメニューの親があれば子を順に選び、なければ直接割り当てたものの中で順に選ぶ。
+    private void Cycle(WheelAction parent, WheelSubmenu submenu, WheelAction[] children)
+    {
+        var open = _outer.Contains(parent);
+        var choices = open ? children : children.Where(IsAssigned).ToArray();
+        if (choices.Length > 0)
+        {
+            var next = (Array.IndexOf(choices, _hover) + 1) % choices.Length;
+            Select(choices[next], open ? submenu : WheelSubmenu.None);
+        }
+    }
+
     // 半分を選んだ状態で直交する矢印を押すと、その角の 1/4 にする。
     private static WheelAction Arrow(WheelAction current, WheelAction half) => (current, half) switch
     {
@@ -542,9 +573,9 @@ internal sealed class WheelController : IDisposable
         _ => half,
     };
 
-    private void Select(WheelAction action, WheelSubmenu submenu, bool hub = false)
+    private void Select(WheelAction action, WheelSubmenu submenu, bool hub = false, bool blank = false)
     {
-        if (action == _hover && submenu == _submenu && hub == _hubHovered)
+        if (action == _hover && submenu == _submenu && hub == _hubHovered && blank == _blankHovered)
         {
             return;
         }
@@ -557,6 +588,7 @@ internal sealed class WheelController : IDisposable
         _hover = action;
         _submenu = submenu;
         _hubHovered = hub;
+        _blankHovered = blank;
         Draw();
     }
 
@@ -569,18 +601,16 @@ internal sealed class WheelController : IDisposable
         }
 
         var handle = _target;
-        WindowCommand? arrange = action switch
-        {
-            WheelAction.ArrangeColumns => WindowCommand.ArrangeColumns,
-            WheelAction.ArrangeRows => WindowCommand.ArrangeRows,
-            WheelAction.ArrangeGrid => WindowCommand.ArrangeGrid,
-            WheelAction.ArrangeMainAndStack => WindowCommand.ArrangeMainAndStack,
-            _ => null,
-        };
-        if (arrange is { } command)
+        if (action is WheelAction.ToggleTopMost or WheelAction.Minimize or WheelAction.CloseWindow)
         {
             CloseCore();
-            return () => _actions.Run(command);
+            return () => _actions.Window?.Invoke(handle, action);
+        }
+
+        if (Command(action) is { } command)
+        {
+            CloseCore();
+            return () => _actions.Run(command, handle);
         }
 
         var target = Target(action);
@@ -603,6 +633,24 @@ internal sealed class WheelController : IDisposable
             ? () => _actions.PlaceRestored(handle, bounds, workArea) : null;
     }
 
+    // ホットキーと同じ実行経路へそのまま渡す操作。
+    private static WindowCommand? Command(WheelAction action) => action switch
+    {
+        WheelAction.ArrangeColumns => WindowCommand.ArrangeColumns,
+        WheelAction.ArrangeRows => WindowCommand.ArrangeRows,
+        WheelAction.ArrangeGrid => WindowCommand.ArrangeGrid,
+        WheelAction.ArrangeMainAndStack => WindowCommand.ArrangeMainAndStack,
+        WheelAction.ArrangeAllMonitors => WindowCommand.ArrangeAllMonitors,
+        WheelAction.SnapAdjacentLeft => WindowCommand.SnapAdjacentLeft,
+        WheelAction.SnapAdjacentRight => WindowCommand.SnapAdjacentRight,
+        WheelAction.SnapAdjacentUp => WindowCommand.SnapAdjacentUp,
+        WheelAction.SnapAdjacentDown => WindowCommand.SnapAdjacentDown,
+        WheelAction.PreviousMonitor => WindowCommand.PreviousMonitor,
+        WheelAction.CenterKeepSize => WindowCommand.CenterWindowKeepSize,
+        WheelAction.OpenLauncher => WindowCommand.OpenLauncher,
+        _ => null,
+    };
+
     // プレビューと実行で同じ矩形を使う。
     private PixelRect? Target(WheelAction action)
     {
@@ -622,11 +670,23 @@ internal sealed class WheelController : IDisposable
             return _history.TryPeek(_target, out var entry) ? FitToMonitors(entry.Bounds, areas) : null;
         }
 
+        if (action is WheelAction.SnapAdjacentLeft or WheelAction.SnapAdjacentRight or
+            WheelAction.SnapAdjacentUp or WheelAction.SnapAdjacentDown)
+        {
+            return _actions.Preview?.Invoke(_target, Command(action)!.Value);
+        }
+
+        // 実行経路は最大化を解除してから計画するので、最大化中の寸法からは予告できない。
+        if (window.IsMaximized && action is WheelAction.PreviousMonitor or WheelAction.CenterKeepSize)
+        {
+            return null;
+        }
+
         var options = _settings();
         var canResize = _targets.Resolve(window).CanResize;
         var current = window.VisualBounds;
         var monitor = CommandPlanner.SelectMonitor(current, areas);
-        var plan = MonitorGridResolver.Plan(options, monitor.Id);
+        var grid = MonitorGridResolver.Plan(options, monitor.Id);
         var spacing = MonitorGridResolver.Spacing(options, monitor.Id);
         var fractions = action switch
         {
@@ -638,23 +698,25 @@ internal sealed class WheelController : IDisposable
         };
         if (fractions is { } part)
         {
-            return CommandPlanner.PlanFraction(current, canResize, areas, plan, spacing,
+            return CommandPlanner.PlanFraction(current, canResize, areas, grid, spacing,
                 part.X0, part.X1, part.Y0, part.Y1);
         }
 
         return action switch
         {
-            WheelAction.Fill => Command(WindowCommand.Maximize),
-            WheelAction.Center => Command(WindowCommand.CenterWindow),
-            WheelAction.NextMonitor => Command(WindowCommand.NextMonitor),
+            WheelAction.Fill => Plan(WindowCommand.Maximize),
+            WheelAction.Center => Plan(WindowCommand.CenterWindow),
+            WheelAction.CenterKeepSize => Plan(WindowCommand.CenterWindowKeepSize),
+            WheelAction.NextMonitor => Plan(WindowCommand.NextMonitor),
+            WheelAction.PreviousMonitor => Plan(WindowCommand.PreviousMonitor),
             WheelAction.GrowUniform =>
-                CommandPlanner.PlanUniformResize(current, canResize, areas, plan, spacing, 1),
+                CommandPlanner.PlanUniformResize(current, canResize, areas, grid, spacing, 1),
             WheelAction.ShrinkUniform =>
-                CommandPlanner.PlanUniformResize(current, canResize, areas, plan, spacing, -1),
+                CommandPlanner.PlanUniformResize(current, canResize, areas, grid, spacing, -1),
             _ => null,
         };
 
-        PixelRect? Command(WindowCommand command) =>
+        PixelRect? Plan(WindowCommand command) =>
             MonitorGridResolver.PlanCommand(options, command, current, canResize, areas);
     }
 
@@ -710,8 +772,9 @@ internal sealed class WheelController : IDisposable
             _preview.Hide();
         }
 
-        var label = _hover != WheelAction.None || _hubHovered
-            ? UiText.Current.Get($"Wheel.Action.{_hover}") : string.Empty;
+        var label = _hover != WheelAction.None ? UiText.Current.Get(WheelLayout.TextKey(_hover))
+            : _hubHovered ? UiText.Current.Get("Wheel.Action.None")
+            : _blankHovered ? UiText.Current.Get(WheelLayout.TextKey(WheelAction.None)) : string.Empty;
         _presenter.Show(new WheelScene(_monitor!.WorkArea, _monitor.Scale, _center, _openTheme)
         {
             Hover = _hover,
@@ -720,6 +783,9 @@ internal sealed class WheelController : IDisposable
             Label = label,
             Shortcut = Shortcut(_hover),
             ShowRatio = WheelLayout.UsesRatio(_hover),
+            InnerSlots = _inner,
+            OuterSlots = _outer,
+            HubHovered = _hubHovered,
         });
     }
 

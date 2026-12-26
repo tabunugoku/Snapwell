@@ -121,7 +121,11 @@ internal static class Program
                         wheel?.Close();
                         launcher?.Open();
                     }, neighbors: neighbors.Snapshot, targets: targets, openWheel: () => wheel?.Open(),
-                    history: history);
+                    history: history, openLauncherFor: handle =>
+                    {
+                        wheel?.Close();
+                        launcher?.Open(handle);
+                    });
                 // ランチャーを開いている間も、ホイールを開くキーで切り替えられるようにする。
                 var wheelChords = bindings.Bindings.Where(binding => binding.Id == (int)WindowCommand.OpenWheel)
                     .ToArray();
@@ -131,7 +135,8 @@ internal static class Program
                     bindings.Bindings, (uint)Environment.ProcessId, targets: targets);
                 wheel = new(inspector, monitors, () => settings, wheelSurface, preview,
                     new(hotkeys.Place, hotkeys.PlaceRestored,
-                        command => hotkeys.Handle(new KeyChord((int)command))),
+                        hotkeys.ExecuteForTarget, hotkeys.RunWindowAction,
+                        hotkeys.PreviewAdjacent),
                     history, value => hooks.WheelCaptureEnabled = value, applyBindings, bindings.Bindings,
                     (uint)Environment.ProcessId, CursorPosition, targets: targets,
                     trackPointer: value => hooks.WheelHoldTrackingEnabled = value);

@@ -9,7 +9,7 @@ using Windows.Foundation;
 
 namespace Snapwell.Settings.Pages;
 
-/// <summary>表示するプリセット、カタログ順のプレビュー、スナップホイールのマウス起動を編集する。</summary>
+/// <summary>表示するプリセットと、カタログ順のプレビューを編集する。</summary>
 public sealed partial class LauncherPage : Page
 {
     private readonly SettingsSession _session;
@@ -127,8 +127,6 @@ public sealed partial class LauncherPage : Page
             }
 
             EmptyHint.Visibility = ids.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
-            // 項目の並びは WheelMouseTrigger の値の順。
-            WheelTriggerBox.SelectedIndex = (int)_session.Current.WheelMouseTrigger;
         }
         finally { _refreshing = false; }
     }
@@ -145,15 +143,6 @@ public sealed partial class LauncherPage : Page
         {
             // Checked / Unchecked の処理中に、コントロール自身の状態を書き戻さない。
             SetPresets(_choices.Where(pair => pair.Value.IsChecked == true).Select(pair => pair.Key), false);
-        }
-    }
-
-    private void WheelTrigger_SelectionChanged(object sender, SelectionChangedEventArgs e)
-    {
-        if (!_refreshing && WheelTriggerBox.SelectedIndex >= 0)
-        {
-            var trigger = (WheelMouseTrigger)WheelTriggerBox.SelectedIndex;
-            _session.Update(_session.Current with { WheelMouseTrigger = trigger });
         }
     }
 

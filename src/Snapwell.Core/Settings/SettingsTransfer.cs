@@ -5,6 +5,7 @@ using Snapwell.Core.Layout;
 using Snapwell.Core.Localization;
 using Snapwell.Core.Rules;
 using Snapwell.Core.Snapping;
+using Snapwell.Core.Wheel;
 
 namespace Snapwell.Core.Settings;
 
@@ -15,6 +16,7 @@ public enum SettingsField
     MagnetStrength, SnapRadius, Hotkey, ResizeStep, ResizeAnchor,
     CornerPreference, ShowZoneLines, ShowPredictionLine, SnapAfterResize, MonitorGrids, LauncherPresets,
     MoveFixedSizeWindows, MovePopupWindows, WindowRules, ResizeTiming, WheelMouseTrigger,
+    WheelInnerSlots, WheelOuterSlots,
 }
 
 /// <summary>ホットキーはコマンドごと、それ以外は項目ごとに識別する。</summary>
@@ -58,19 +60,26 @@ public static class SettingsTransfer
         var noPresets = Array.Empty<string>();
         var noMonitors = new Dictionary<string, GridSettings>();
         var noRules = Array.Empty<WindowRule>();
+        var noSlots = Array.Empty<WheelAction>();
         return left with
         {
             Hotkeys = noHotkeys,
             MonitorGrids = noMonitors,
             LauncherPresets = noPresets,
             WindowRules = noRules,
+            WheelInnerSlots = noSlots,
+            WheelOuterSlots = noSlots,
         } != right with
         {
             Hotkeys = noHotkeys,
             MonitorGrids = noMonitors,
             LauncherPresets = noPresets,
             WindowRules = noRules,
+            WheelInnerSlots = noSlots,
+            WheelOuterSlots = noSlots,
         } ||
+            !left.WheelInnerSlots.SequenceEqual(right.WheelInnerSlots) ||
+            !left.WheelOuterSlots.SequenceEqual(right.WheelOuterSlots) ||
             !left.WindowRules.SequenceEqual(right.WindowRules) ||
             !left.LauncherPresets.SequenceEqual(right.LauncherPresets) ||
             !SameMonitorPlans(left.MonitorGrids, right.MonitorGrids) ||
@@ -210,6 +219,8 @@ public static class SettingsTransfer
                 SettingsField.ReduceMotion => value with { ReduceMotion = imported.ReduceMotion },
                 SettingsField.ResizeTiming => value with { ResizeTiming = imported.ResizeTiming },
                 SettingsField.WheelMouseTrigger => value with { WheelMouseTrigger = imported.WheelMouseTrigger },
+                SettingsField.WheelInnerSlots => value with { WheelInnerSlots = imported.WheelInnerSlots },
+                SettingsField.WheelOuterSlots => value with { WheelOuterSlots = imported.WheelOuterSlots },
                 SettingsField.ShowZonePreview => value with { ShowZonePreview = imported.ShowZonePreview },
                 SettingsField.MagnetStrength => value with { MagnetStrength = imported.MagnetStrength },
                 SettingsField.SnapRadius => value with { SnapRadius = imported.SnapRadius },
@@ -276,6 +287,10 @@ public static class SettingsTransfer
             current.ResizeTiming, imported.ResizeTiming, TimingName);
         Add(SettingsField.WheelMouseTrigger, UiText.Current.Get("Transfer.Diff.WheelMouseTrigger"),
             current.WheelMouseTrigger, imported.WheelMouseTrigger, TriggerName);
+        Add(SettingsField.WheelInnerSlots, UiText.Current.Get("Transfer.Diff.WheelInnerSlots"),
+            current.WheelInnerSlots, imported.WheelInnerSlots, SlotNames, (left, right) => left.SequenceEqual(right));
+        Add(SettingsField.WheelOuterSlots, UiText.Current.Get("Transfer.Diff.WheelOuterSlots"),
+            current.WheelOuterSlots, imported.WheelOuterSlots, SlotNames, (left, right) => left.SequenceEqual(right));
         Add(SettingsField.ShowZonePreview, UiText.Current.Get("Transfer.Diff.ShowZonePreview"),
             current.ShowZonePreview, imported.ShowZonePreview, OnOff);
         Add(SettingsField.MagnetStrength, UiText.Current.Get("Transfer.Diff.MagnetStrength"),
@@ -319,7 +334,10 @@ public static class SettingsTransfer
 
     // 値の表示は、設定画面の選択肢と同じ文言を使う。
     private static string TriggerName(WheelMouseTrigger value) =>
-        UiText.Current.Get($"Launcher_WheelTrigger{value}.Content");
+        UiText.Current.Get($"Wheel_Trigger{value}.Content");
+
+    private static string SlotNames(WheelAction[] slots) =>
+        string.Join(" / ", slots.Select(action => UiText.Current.Get(WheelLayout.TextKey(action))));
 
     private static string CornerName(WindowCornerPreference value) => value switch
     {

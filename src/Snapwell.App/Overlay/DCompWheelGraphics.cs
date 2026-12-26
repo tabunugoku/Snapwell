@@ -18,9 +18,20 @@ namespace Snapwell.App.Overlay;
 /// <summary>アイコンの部品。中心を原点にした論理 DIP で、塗りの矩形か線分。</summary>
 internal readonly record struct WheelStroke(double X1, double Y1, double X2, double Y2, bool Filled = false);
 
+/// <summary>扇形が属する輪。</summary>
+internal enum WheelRing { Inner, Outer, Sub }
+
 /// <summary>描く扇形 1 つ分。長さは物理ピクセル、角度は画面座標の度。</summary>
 internal readonly record struct WheelPiece(WheelAction Action, double InnerRadius, double OuterRadius,
-    double StartDegrees, double SweepDegrees, double Opacity, bool Hovered);
+    double StartDegrees, double SweepDegrees, double Opacity, bool Hovered, WheelRing Ring)
+{
+    /// <summary>操作を割り当てていない区画か。</summary>
+    internal bool Blank => Action == WheelAction.None;
+}
+
+/// <summary>中心のキャンセル領域の見た目。長さは物理ピクセル。</summary>
+internal readonly record struct WheelHub(double Radius, double CrossArm, double CrossWidth, OverlayColor Fill,
+    OverlayColor Border, OverlayColor Cross, bool Dashed);
 
 /// <summary>DirectComposition と代替の描画で共通の、形・配色・ラベル。座標はウィンドウの左上が原点。</summary>
 internal static class WheelArt
@@ -28,8 +39,19 @@ internal static class WheelArt
     internal const double IconStrokeWidth = 1.6;
     // 出現を始めるときの大きさの割合。
     private const double AppearScale = 0.88;
-    // 隣り合う扇形の間に残す角度。
-    private const double SectorGapDegrees = 0.8;
+    // 独立した花弁に見せる、隣り合う扇形の間の角度。
+    private const double SectorGapDegrees = 3.4;
+    // ホバー中の扇形を外へ出す距離 (DIP)。当たり判定は動かさない (縁で出入りを繰り返さないため)。
+    private const double PopDistance = 3.5;
+    private const double HubDrawRadius = 29;
+    private const double DashLength = 3;
+    private const double DashGap = 2.5;
+    // 下に展開したサブリングがラベルに重なるとみなす、親の角度の正弦。
+    private const double LabelAboveSine = 0.5;
+    // 配色に無い、Ink の面に載せる文字の色と、比率の選択中だけに使う Snapwell Blue。
+    private static readonly OverlayColor _inkTextLight = new(255, 255, 255, 255);
+    private static readonly OverlayColor _inkTextDark = new(20, 20, 20, 255);
+    private static readonly OverlayColor _snapwellBlue = new(31, 108, 159, 255);
 
     /// <summary>ホイールとラベルが収まるウィンドウの矩形を、画面の物理ピクセルで返す。</summary>
     internal static PixelRect Bounds(WheelScene scene)
@@ -39,20 +61,31 @@ internal static class WheelArt
             2 * half, 2 * half);
     }
 
-    /// <summary>出現とサブメニュー展開の進捗を反映した扇形を返す。</summary>
+    /// <summary>出現・サブメニュー展開・せり出しの進捗を反映した扇形を返す。</summary>
     internal static IReadOnlyList<WheelPiece> Pieces(WheelScene scene)
     {
         var appear = Math.Clamp(scene.AppearProgress, 0, 1);
         var expand = Math.Clamp(scene.SubmenuProgress, 0, 1);
         var unit = scene.Scale * (AppearScale + (1 - AppearScale) * appear);
-        return WheelLayout.Sectors(scene.Submenu).Select(sector =>
+        WheelAction? parent = scene.Submenu switch
         {
-            var sub = sector.InnerRadius >= WheelLayout.SubStart;
-            double Grow(double radius) => sub
-                ? WheelLayout.OuterEnd + (radius - WheelLayout.OuterEnd) * expand : radius;
-            return new WheelPiece(sector.Action, Grow(sector.InnerRadius) * unit, Grow(sector.OuterRadius) * unit,
+            WheelSubmenu.Thirds => WheelAction.Thirds,
+            WheelSubmenu.DisplayLayouts => WheelAction.DisplayLayouts,
+            _ => null,
+        };
+        return WheelLayout.Sectors(scene.Submenu, scene.InnerSlots, scene.OuterSlots).Select(sector =>
+        {
+            var ring = sector.InnerRadius >= WheelLayout.SubStart ? WheelRing.Sub
+                : sector.InnerRadius >= WheelLayout.OuterStart ? WheelRing.Outer : WheelRing.Inner;
+            var pointed = sector.Action != WheelAction.None && sector.Action == scene.Hover;
+            // サブリングを開いている親は、せり出したまま反転しておく。
+            var open = ring == WheelRing.Outer && sector.Action == parent;
+            var pop = PopDistance * (pointed ? scene.HoverPopProgress : open ? 1 : 0);
+            double Place(double radius) => (ring == WheelRing.Sub
+                ? WheelLayout.OuterEnd + (radius - WheelLayout.OuterEnd) * expand : radius) + pop;
+            return new WheelPiece(sector.Action, Place(sector.InnerRadius) * unit, Place(sector.OuterRadius) * unit,
                 sector.StartDegrees + SectorGapDegrees / 2, sector.SweepDegrees - SectorGapDegrees,
-                sub ? appear * expand : appear, sector.Action == scene.Hover);
+                ring == WheelRing.Sub ? appear * expand : appear, pointed || open, ring);
         }).ToArray();
     }
 
@@ -62,6 +95,70 @@ internal static class WheelArt
         var angle = (piece.StartDegrees + piece.SweepDegrees / 2) * Math.PI / 180;
         var radius = (piece.InnerRadius + piece.OuterRadius) / 2;
         return new(center + radius * Math.Cos(angle), center + radius * Math.Sin(angle));
+    }
+
+    /// <summary>扇形の縁を線分にする。空きスロットは破線。</summary>
+    internal static IEnumerable<(Vec2 From, Vec2 To)> Outline(WheelPiece piece, double center, double scale)
+    {
+        var from = piece.StartDegrees * Math.PI / 180;
+        var sweep = piece.SweepDegrees * Math.PI / 180;
+        var outer = piece.OuterRadius * sweep;
+        var inner = piece.InnerRadius * sweep;
+        var side = piece.OuterRadius - piece.InnerRadius;
+        Vec2 Polar(double radius, double angle) =>
+            new(center + radius * Math.Cos(angle), center + radius * Math.Sin(angle));
+        // 外の弧、終わりの辺、内の弧 (逆向き)、始まりの辺の順にたどる。
+        Vec2 At(double length)
+        {
+            if (length <= outer)
+            {
+                return Polar(piece.OuterRadius, from + length / piece.OuterRadius);
+            }
+
+            if (length <= outer + side)
+            {
+                return Polar(piece.OuterRadius - (length - outer), from + sweep);
+            }
+
+            return length <= outer + side + inner
+                ? Polar(piece.InnerRadius, from + sweep - (length - outer - side) / piece.InnerRadius)
+                : Polar(piece.InnerRadius + (length - outer - side - inner), from);
+        }
+
+        return Stroke(At, outer + side + inner + side, piece.Blank, scale);
+    }
+
+    /// <summary>中心の輪を線分にする。</summary>
+    internal static IEnumerable<(Vec2 From, Vec2 To)> HubOutline(WheelHub hub, double center, double scale) =>
+        Stroke(length => new(center + hub.Radius * Math.Cos(length / hub.Radius),
+            center + hub.Radius * Math.Sin(length / hub.Radius)), 2 * Math.PI * hub.Radius, hub.Dashed, scale);
+
+    // 長さに沿った点の関数を、実線か破線の線分に分ける。
+    private static IEnumerable<(Vec2 From, Vec2 To)> Stroke(Func<double, Vec2> at, double length, bool dashed,
+        double scale)
+    {
+        var dash = (dashed ? DashLength : 4) * scale;
+        var step = dash + (dashed ? DashGap * scale : 0);
+        for (var start = 0.0; start < length; start += step)
+        {
+            var end = Math.Min(start + dash, length);
+            var middle = (start + end) / 2;
+            yield return (at(start), at(middle));
+            yield return (at(middle), at(end));
+        }
+    }
+
+    /// <summary>中心のキャンセル領域の配色と寸法を返す。</summary>
+    internal static WheelHub Hub(WheelScene scene)
+    {
+        var palette = OverlayPalette.For(scene.Theme);
+        var appear = Math.Clamp(scene.AppearProgress, 0, 1);
+        var hovered = scene.HubHovered;
+        var unit = scene.Scale * (AppearScale + (1 - AppearScale) * appear);
+        return new(HubDrawRadius * unit, 5 * unit, 1.45 * unit,
+            Fade(palette.Surface, appear * (hovered ? 0.88 : 0.42)),
+            Fade(hovered ? palette.Ink : palette.BorderStrong, appear),
+            Fade(hovered ? palette.Ink : palette.Muted, appear), !hovered);
     }
 
     /// <summary>操作を表すアイコンを返す。</summary>
@@ -93,25 +190,60 @@ internal static class WheelArt
             new(1, 1, 9, 7, true)],
         WheelAction.ArrangeMainAndStack =>
             [new(-9, -7, 1, 7, true), new(3, -7, 9, -1, true), new(3, 1, 9, 7, true)],
+        WheelAction.SnapAdjacentLeft =>
+            [new(-9, -7, -9, 7), new(9, 0, -5, 0), new(-5, 0, -1, -4), new(-5, 0, -1, 4)],
+        WheelAction.SnapAdjacentRight =>
+            [new(9, -7, 9, 7), new(-9, 0, 5, 0), new(5, 0, 1, -4), new(5, 0, 1, 4)],
+        WheelAction.SnapAdjacentUp =>
+            [new(-7, -9, 7, -9), new(0, 9, 0, -5), new(0, -5, -4, -1), new(0, -5, 4, -1)],
+        WheelAction.SnapAdjacentDown =>
+            [new(-7, 9, 7, 9), new(0, -9, 0, 5), new(0, 5, -4, 1), new(0, 5, 4, 1)],
+        WheelAction.PreviousMonitor =>
+            [new(3, -5, 9, 5, true), new(0, 0, -9, 0), new(-9, 0, -5, -4), new(-9, 0, -5, 4)],
+        WheelAction.ArrangeAllMonitors =>
+            [.. Box(-10, -6, -1, 6), .. Box(1, -6, 10, 6), new(-10, 0, -1, 0), new(1, 0, 10, 0)],
+        WheelAction.CenterKeepSize => [.. Frame(), .. Box(-3.5, -2.5, 3.5, 2.5)],
+        WheelAction.OpenLauncher => [.. Frame(), new(-9, -3, 9, -3), new(-3, -3, -3, 7)],
+        WheelAction.LeftTwoThirds => [.. Frame(), new(-9, -7, 3, 7, true)],
+        WheelAction.RightTwoThirds => [.. Frame(), new(-3, -7, 9, 7, true)],
+        WheelAction.ToggleTopMost =>
+            [new(-3.5, -7, 3.5, -7), new(3.5, -7, 2.2, -1.5), new(2.2, -1.5, 4.5, 1), new(4.5, 1, -4.5, 1),
+                new(-4.5, 1, -2.2, -1.5), new(-2.2, -1.5, -3.5, -7), new(0, 1, 0, 8)],
+        WheelAction.Minimize => [new(-6, 5, 6, 5)],
+        WheelAction.CloseWindow => [new(-5, -5, 5, 5), new(5, -5, -5, 5)],
         _ => [],
     };
 
-    private static WheelStroke[] Frame() =>
-        [new(-9, -7, 9, -7), new(9, -7, 9, 7), new(9, 7, -9, 7), new(-9, 7, -9, -7)];
+    private static WheelStroke[] Frame() => Box(-9, -7, 9, 7);
 
-    /// <summary>扇形の塗り。ホバー中は、面の上にアクセント色を重ねる。</summary>
-    internal static OverlayColor Fill(OverlayPalette palette, WheelPiece piece) =>
-        Fade(piece.Hovered ? Over(palette.BlueBackground, palette.Surface) : palette.Surface, piece.Opacity);
+    private static WheelStroke[] Box(double left, double top, double right, double bottom) =>
+        [new(left, top, right, top), new(right, top, right, bottom), new(right, bottom, left, bottom),
+            new(left, bottom, left, top)];
+
+    /// <summary>扇形の塗り。ホバー中は Ink に反転し、空きスロットは淡く透かす。</summary>
+    internal static OverlayColor Fill(OverlayPalette palette, WheelPiece piece) => Fade(
+        piece.Hovered ? palette.Ink
+            : piece.Blank ? Fade(palette.Surface2, 0.45)
+            : piece.Ring == WheelRing.Outer ? palette.Surface2 : palette.Surface,
+        piece.Opacity);
+
+    /// <summary>扇形の縁の色。</summary>
+    internal static OverlayColor Border(OverlayPalette palette, WheelPiece piece) => Fade(
+        piece.Hovered ? palette.Ink : piece.Blank ? palette.Border : palette.BorderStrong, piece.Opacity);
+
+    /// <summary>アイコンの色。外リングは一段控えめにする。</summary>
+    internal static OverlayColor IconColor(OverlayTheme theme, WheelPiece piece)
+    {
+        var palette = OverlayPalette.For(theme);
+        return Fade(piece.Hovered ? InkText(theme)
+            : piece.Ring == WheelRing.Outer ? palette.Muted : palette.Ink, piece.Opacity);
+    }
+
+    private static OverlayColor InkText(OverlayTheme theme) =>
+        theme == OverlayTheme.Dark ? _inkTextDark : _inkTextLight;
 
     internal static OverlayColor Fade(OverlayColor color, double opacity) =>
         new(color.Red, color.Green, color.Blue, (byte)Math.Round(color.Alpha * Math.Clamp(opacity, 0, 1)));
-
-    // 暗い配色のアクセントは半透明なので、背後の画面が透けないように面と合成する。
-    private static OverlayColor Over(OverlayColor top, OverlayColor bottom)
-    {
-        byte Mix(byte a, byte b) => (byte)((a * top.Alpha + b * (255 - top.Alpha) + 127) / 255);
-        return new(Mix(top.Red, bottom.Red), Mix(top.Green, bottom.Green), Mix(top.Blue, bottom.Blue), bottom.Alpha);
-    }
 
     /// <summary>下部のラベル (操作名・キー・比率) を画素にする。表示するものがなければ null。</summary>
     internal static LauncherPanelLayer? Label(WheelScene scene)
@@ -133,9 +265,13 @@ internal static class WheelArt
         var width = Px(Math.Min(WheelLayout.LabelWidth, content + 2 * Padding));
         var height = Px(WheelLayout.LabelHeight);
         var palette = OverlayPalette.For(scene.Theme);
+        // 中心と空きスロットは何も実行しないので、反転しない控えめな面にする。
+        var idle = scene.Hover == WheelAction.None;
+        var inverted = InkText(scene.Theme);
+        var dark = scene.Theme == OverlayTheme.Dark;
         var frame = OverlayPainter.Create(width, height);
-        FillRounded(frame, 0, 0, width, height, height / 2.0, palette.BorderStrong);
-        FillRounded(frame, 1, 1, width - 2, height - 2, (height - 2) / 2.0, palette.Surface);
+        FillRounded(frame, 0, 0, width, height, height / 2.0, idle ? palette.BorderStrong : palette.Ink);
+        FillRounded(frame, 1, 1, width - 2, height - 2, (height - 2) / 2.0, idle ? palette.Surface : palette.Ink);
         var area = new PixelRect(0, 0, width, height);
         var x = Padding;
         void Write(string value, double length, double size, bool mono, bool bold, OverlayColor color)
@@ -145,12 +281,14 @@ internal static class WheelArt
                 Mono: mono, Center: true, Bold: bold), color, centerFontBody: true);
         }
 
-        Write(scene.Label, name, 13, false, true, palette.Text);
+        Write(scene.Label, name, 13, false, true, idle ? palette.Muted : inverted);
         x += name;
         if (shortcut > 0)
         {
             x += Spacing;
-            Write(scene.Shortcut, shortcut, 12, true, false, palette.Muted);
+            FillRounded(frame, Px(x - 3), Px(6), Px(shortcut + 6), height - 2 * Px(6), Px(5),
+                Fade(inverted, dark ? 0.14 : 0.18));
+            Write(scene.Shortcut, shortcut, 12, true, false, idle ? palette.Muted : inverted);
             x += shortcut;
         }
 
@@ -163,17 +301,20 @@ internal static class WheelArt
                 var active = ratio == scene.Ratio;
                 if (active)
                 {
-                    FillRounded(frame, Px(x), Px(5), Px(Badge - 2), height - 2 * Px(5), Px(6), palette.BlueBackground);
+                    FillRounded(frame, Px(x), Px(5), Px(Badge - 2), height - 2 * Px(5), Px(6), _snapwellBlue);
                 }
 
-                Write(value, Badge - 2, 12, true, active, active ? palette.BlueText : palette.Muted);
+                Write(value, Badge - 2, 12, true, active,
+                    active ? _inkTextLight : Fade(inverted, dark ? 0.55 : 0.62));
                 x += Badge;
             }
         }
 
         var center = (int)Math.Ceiling(WheelLayout.Extent * scale);
-        return new(new(center - width / 2, center + Px(WheelLayout.OuterEnd + WheelLayout.LabelOffset), width, height),
-            frame);
+        var above = WheelLayout.SubmenuDegrees(scene.Submenu, scene.OuterSlots) is { } parent &&
+            Math.Sin(parent * Math.PI / 180) > LabelAboveSine;
+        var top = WheelLayout.LabelRect(new(center, center), scale, above).Y;
+        return new(new(center - width / 2, top, width, height), frame);
     }
 
     /// <summary>代替の描画経路で使う、ホイール全体の画素。</summary>
@@ -187,11 +328,15 @@ internal static class WheelArt
         foreach (var piece in pieces)
         {
             FillSector(frame, center, piece, Fill(palette, piece));
+            foreach (var (from, to) in Outline(piece, center, scene.Scale))
+            {
+                DrawSegment(frame, from, to, scene.Scale, Border(palette, piece));
+            }
         }
 
         foreach (var piece in pieces)
         {
-            var color = Fade(piece.Hovered ? palette.BlueText : palette.Text, piece.Opacity);
+            var color = IconColor(scene.Theme, piece);
             var at = IconCenter(piece, center);
             foreach (var stroke in Icon(piece.Action))
             {
@@ -207,6 +352,20 @@ internal static class WheelArt
                 }
             }
         }
+
+        var hub = Hub(scene);
+        FillRounded(frame, center - hub.Radius, center - hub.Radius, 2 * hub.Radius, 2 * hub.Radius, hub.Radius,
+            hub.Fill);
+        foreach (var (from, to) in HubOutline(hub, center, scene.Scale))
+        {
+            DrawSegment(frame, from, to, scene.Scale, hub.Border);
+        }
+
+        var arm = hub.CrossArm;
+        DrawSegment(frame, new(center - arm, center - arm), new(center + arm, center + arm), hub.CrossWidth,
+            hub.Cross);
+        DrawSegment(frame, new(center + arm, center - arm), new(center - arm, center + arm), hub.CrossWidth,
+            hub.Cross);
 
         MakeHittable(frame, center, scene);
         if (Label(scene) is { } label)
@@ -228,7 +387,8 @@ internal static class WheelArt
             {
                 var alpha = (y * frame.Width + x) * 4 + 3;
                 if (frame.Pixels[alpha] == 0 &&
-                    !WheelLayout.HitTest(new(x + 0.5, y + 0.5), middle, scene.Scale, scene.Submenu).IsOutside)
+                    !WheelLayout.HitTest(new(x + 0.5, y + 0.5), middle, scene.Scale, scene.Submenu,
+                        scene.InnerSlots, scene.OuterSlots).IsOutside)
                 {
                     frame.Pixels[alpha] = 1;
                 }
@@ -563,11 +723,12 @@ internal sealed unsafe class DCompWheelGraphics(HWND window) : IDisposable
                 }
 
                 var piece = pieces[index];
-                DrawSector(center, piece, WheelArt.Fill(palette, piece),
-                    WheelArt.Fade(palette.BorderStrong, piece.Opacity), scene.Scale);
-                DrawIcon(center, piece, scene.Scale,
-                    WheelArt.Fade(piece.Hovered ? palette.BlueText : palette.Text, piece.Opacity));
+                DrawSector(center, piece, WheelArt.Fill(palette, piece), WheelArt.Border(palette, piece),
+                    scene.Scale);
+                DrawIcon(center, piece, scene.Scale, WheelArt.IconColor(scene.Theme, piece));
             }
+
+            DrawHub(center, WheelArt.Hub(scene), scene.Scale);
 
             if (label is not null)
             {
@@ -618,12 +779,47 @@ internal sealed unsafe class DCompWheelGraphics(HWND window) : IDisposable
             SetColor(fill);
             _context->FillGeometry((ID2D1Geometry*)path, (ID2D1Brush*)_brush, null);
             SetColor(border);
-            _context->DrawGeometry((ID2D1Geometry*)path, (ID2D1Brush*)_brush, (float)scale, null);
+            if (piece.Blank)
+            {
+                DrawSegments(WheelArt.Outline(piece, center, scale), scale);
+            }
+            else
+            {
+                _context->DrawGeometry((ID2D1Geometry*)path, (ID2D1Brush*)_brush, (float)scale, null);
+            }
         }
         finally
         {
             DCompComPointer.Release(ref sink);
             DCompComPointer.Release(ref path);
+        }
+    }
+
+    private void DrawHub(double center, WheelHub hub, double scale)
+    {
+        var ellipse = new D2D1_ELLIPSE
+        {
+            point = new() { x = (float)center, y = (float)center },
+            radiusX = (float)hub.Radius,
+            radiusY = (float)hub.Radius,
+        };
+        SetColor(hub.Fill);
+        _context->FillEllipse(&ellipse, (ID2D1Brush*)_brush);
+        SetColor(hub.Border);
+        DrawSegments(WheelArt.HubOutline(hub, center, scale), scale);
+        SetColor(hub.Cross);
+        var arm = hub.CrossArm;
+        DrawSegments([(new(center - arm, center - arm), new(center + arm, center + arm)),
+            (new(center + arm, center - arm), new(center - arm, center + arm))], hub.CrossWidth);
+    }
+
+    // 今のブラシの色で線分を引く。
+    private void DrawSegments(IEnumerable<(Vec2 From, Vec2 To)> segments, double width)
+    {
+        foreach (var (from, to) in segments)
+        {
+            _context->DrawLine(new() { x = (float)from.X, y = (float)from.Y },
+                new() { x = (float)to.X, y = (float)to.Y }, (ID2D1Brush*)_brush, (float)width, null);
         }
     }
 

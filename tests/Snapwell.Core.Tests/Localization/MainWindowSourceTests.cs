@@ -55,7 +55,7 @@ public sealed class MainWindowSourceTests
         var catalog = TextCatalog.Load(UiLanguage.English);
         var names = catalog.Keys.Where(key => key.StartsWith("Nav_", StringComparison.Ordinal)
             && key.EndsWith(".Content", StringComparison.Ordinal)).ToArray();
-        Assert.Equal(9, names.Length);
+        Assert.Equal(10, names.Length);
         Assert.All(names, key => Assert.InRange(catalog.Get(key).Length, 1, 24));
     }
 }

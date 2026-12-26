@@ -109,6 +109,8 @@ internal static class SettingsSchema
         if (sourceVersion < 14)
         {
             normalized.WheelMouseTrigger = WheelMouseTrigger.Alt;
+            normalized.WheelInnerSlots = [.. Snapwell.Core.Wheel.WheelLayout.DefaultInnerSlots];
+            normalized.WheelOuterSlots = [.. Snapwell.Core.Wheel.WheelLayout.DefaultOuterSlots];
             // 版 11 と同じく、別の操作に割り当て済みのキーは奪わない。
             var chord = DefaultHotkeys.Create()[WindowCommand.OpenWheel];
             if (!normalized.Hotkeys.ContainsKey(WindowCommand.OpenWheel) && !normalized.Hotkeys.ContainsValue(chord))

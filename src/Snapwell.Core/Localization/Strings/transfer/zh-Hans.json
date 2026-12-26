@@ -16,6 +16,8 @@
   "Transfer.Diff.ReduceMotion": "减少动画",
   "Transfer.Diff.ResizeTiming": "调整大小的时机",
   "Transfer.Diff.WheelMouseTrigger": "贴靠轮盘的鼠标启动方式",
+  "Transfer.Diff.WheelInnerSlots": "贴靠轮盘内环的分配",
+  "Transfer.Diff.WheelOuterSlots": "贴靠轮盘外环的分配",
   "Transfer.Timing.OnLand": "停下时调整",
   "Transfer.Timing.WhileMoving": "移动时调整",
   "Transfer.Diff.ShowZonePreview": "目标区域预览",
