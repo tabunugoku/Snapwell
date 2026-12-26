@@ -150,7 +150,7 @@
   "Wheel.Hotkey.Assigned": "按 {chord} 打开。可在“快捷键”页面更改。",
   "Wheel.Hotkey.Unassigned": "尚未分配快捷键。请在“快捷键”页面分配。",
   "Wheel_SlotsTitle.Text": "槽位分配",
-  "Wheel_SlotsDescription.Text": "点击图中的槽位，或从位置列表中选择，然后指定操作。",
+  "Wheel_SlotsDescription.Text": "选择扇区后点击列表中的操作，或将操作拖到扇区上。将一个扇区拖到另一个扇区可互换。",
   "Wheel_SlotTitle.Text": "位置",
   "Wheel_SlotBox.AutomationName": "位置",
   "Wheel_ActionTitle.Text": "分配的操作",
@@ -165,5 +165,12 @@
   "Wheel.Position.4": "下（6 点）",
   "Wheel.Position.5": "左下（7 点 30 分）",
   "Wheel.Position.6": "左（9 点）",
-  "Wheel.Position.7": "左上（10 点 30 分）"
+  "Wheel.Position.7": "左上（10 点 30 分）",
+  "Wheel.Category.Arrange": "位置",
+  "Wheel.Category.Adjust": "调整",
+  "Wheel.Category.Screen": "屏幕与排列",
+  "Wheel.Category.Misc": "其他",
+  "Wheel.Preview.Empty": "空插槽：不执行任何操作",
+  "Wheel.Palette.OuterOnly": "打开子菜单的操作只能放在外环",
+  "Wheel.Palette.Selected": "当前分配"
 }

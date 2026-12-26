@@ -150,7 +150,7 @@
   "Wheel.Hotkey.Assigned": "按 {chord} 開啟。可在「快速鍵」頁面變更。",
   "Wheel.Hotkey.Unassigned": "尚未指派快速鍵。請在「快速鍵」頁面指派。",
   "Wheel_SlotsTitle.Text": "槽位指派",
-  "Wheel_SlotsDescription.Text": "按一下圖中的槽位，或從位置清單中選擇，再指定動作。",
+  "Wheel_SlotsDescription.Text": "選取扇區後按清單中的操作，或將操作拖到扇區上。將一個扇區拖到另一個扇區可互換。",
   "Wheel_SlotTitle.Text": "位置",
   "Wheel_SlotBox.AutomationName": "位置",
   "Wheel_ActionTitle.Text": "指派的動作",
@@ -165,5 +165,12 @@
   "Wheel.Position.4": "下（6 點）",
   "Wheel.Position.5": "左下（7 點 30 分）",
   "Wheel.Position.6": "左（9 點）",
-  "Wheel.Position.7": "左上（10 點 30 分）"
+  "Wheel.Position.7": "左上（10 點 30 分）",
+  "Wheel.Category.Arrange": "位置",
+  "Wheel.Category.Adjust": "調整",
+  "Wheel.Category.Screen": "螢幕與排列",
+  "Wheel.Category.Misc": "其他",
+  "Wheel.Preview.Empty": "空插槽：不執行任何操作",
+  "Wheel.Palette.OuterOnly": "開啟子選單的操作只能放在外環",
+  "Wheel.Palette.Selected": "目前指派"
 }

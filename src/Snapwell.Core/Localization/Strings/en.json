@@ -150,7 +150,7 @@
   "Wheel.Hotkey.Assigned": "Press {chord} to open. Change it on the Hotkeys page.",
   "Wheel.Hotkey.Unassigned": "No hotkey is assigned. Assign one on the Hotkeys page.",
   "Wheel_SlotsTitle.Text": "Slot assignments",
-  "Wheel_SlotsDescription.Text": "Click a slot in the diagram or pick a position, then choose its action.",
+  "Wheel_SlotsDescription.Text": "Select a slot and press an action in the list, or drag the action onto a slot. Drag one slot onto another to swap them.",
   "Wheel_SlotTitle.Text": "Position",
   "Wheel_SlotBox.AutomationName": "Position",
   "Wheel_ActionTitle.Text": "Action",
@@ -165,5 +165,12 @@
   "Wheel.Position.4": "Bottom (6 o'clock)",
   "Wheel.Position.5": "Bottom left (7:30)",
   "Wheel.Position.6": "Left (9 o'clock)",
-  "Wheel.Position.7": "Top left (10:30)"
+  "Wheel.Position.7": "Top left (10:30)",
+  "Wheel.Category.Arrange": "Position",
+  "Wheel.Category.Adjust": "Adjust",
+  "Wheel.Category.Screen": "Screens & layout",
+  "Wheel.Category.Misc": "Other",
+  "Wheel.Preview.Empty": "Empty slot: does nothing",
+  "Wheel.Palette.OuterOnly": "Actions that open a submenu can only go on the outer ring",
+  "Wheel.Palette.Selected": "Assigned"
 }

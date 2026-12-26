@@ -150,7 +150,7 @@
   "Wheel.Hotkey.Assigned": "{chord} で開きます。変更は「ホットキー」のページで行います。",
   "Wheel.Hotkey.Unassigned": "キーは割り当てられていません。「ホットキー」のページで割り当てます。",
   "Wheel_SlotsTitle.Text": "スロットの割り当て",
-  "Wheel_SlotsDescription.Text": "図の区画を押すか位置の一覧から選んで、操作を割り当てます。",
+  "Wheel_SlotsDescription.Text": "区画を選んで右の一覧から操作を押すか、区画へドラッグします。区画どうしのドラッグで入れ替えます。",
   "Wheel_SlotTitle.Text": "位置",
   "Wheel_SlotBox.AutomationName": "位置",
   "Wheel_ActionTitle.Text": "割り当てる操作",
@@ -165,5 +165,12 @@
   "Wheel.Position.4": "下（6 時）",
   "Wheel.Position.5": "左下（7 時 30 分）",
   "Wheel.Position.6": "左（9 時）",
-  "Wheel.Position.7": "左上（10 時 30 分）"
+  "Wheel.Position.7": "左上（10 時 30 分）",
+  "Wheel.Category.Arrange": "配置",
+  "Wheel.Category.Adjust": "調整",
+  "Wheel.Category.Screen": "画面・整列",
+  "Wheel.Category.Misc": "その他",
+  "Wheel.Preview.Empty": "空きスロット：何もしません",
+  "Wheel.Palette.OuterOnly": "サブメニューを開く操作は、外リングにだけ置けます",
+  "Wheel.Palette.Selected": "割り当て中"
 }
