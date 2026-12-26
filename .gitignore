@@ -39,3 +39,5 @@ tools/film/node_modules/
 tools/film/out/
 tools/film/audio/sfx/
 tools/film/audio/bgm/candidates/
+tools/film/wheel/out/
+tools/film/wheel/audio/sfx/

@@ -1,0 +1,987 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Snapwell — Snap Wheel Film</title>
+<style>
+  @font-face {
+    font-family: "Newsreader";
+    font-style: normal;
+    font-weight: 500;
+    src: url("../../../site/fonts/newsreader-500.woff2") format("woff2");
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 1920px;
+    height: 1080px;
+    overflow: hidden;
+    background: #F7F6F3;
+    color: #2F3437;
+    font-family: "Segoe UI Variable", "Segoe UI", "Yu Gothic UI", system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  :root:lang(ja) body {
+    font-family: "Yu Gothic UI", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+  }
+
+  .canvas {
+    position: relative;
+    width: 1920px;
+    height: 1080px;
+    background: #F7F6F3;
+  }
+
+  /* 導入・終了のセンターカード */
+  .hero-layer {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+    z-index: 30;
+  }
+  .brand-row {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+  }
+  .brand-word {
+    font-family: "Newsreader", Georgia, serif;
+    font-weight: 500;
+    font-size: 72px;
+    letter-spacing: -0.025em;
+    color: #111111;
+    line-height: 1;
+  }
+  .hero-sub {
+    margin-top: 24px;
+    font-size: 36px;
+    font-weight: 500;
+    color: #111111;
+    letter-spacing: -0.015em;
+  }
+  .hero-note {
+    margin-top: 12px;
+    font-size: 24px;
+    color: #6B6A67;
+  }
+
+  /* メイン2カラム構成（既存 film-launcher と完全統一） */
+  .stage-layer {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    padding: 0 96px;
+    gap: 64px;
+    z-index: 10;
+  }
+  .copy-col {
+    width: 560px;
+    flex: none;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+  .eyebrow {
+    font-size: 18px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: #1F6C9F;
+  }
+  :root:lang(ja) .eyebrow {
+    letter-spacing: 0.04em;
+    text-transform: none;
+  }
+  .headline {
+    margin: 0;
+    font-size: 62px;
+    font-weight: 600;
+    line-height: 1.12;
+    letter-spacing: -0.025em;
+    color: #111111;
+  }
+  :root:lang(ja) .headline {
+    font-size: 54px;
+    line-height: 1.22;
+    letter-spacing: -0.015em;
+  }
+  .body-copy {
+    margin: 0;
+    font-size: 25px;
+    line-height: 1.55;
+    color: #6B6A67;
+  }
+  .keys-row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 8px;
+  }
+  .keycap {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 48px;
+    padding: 0 18px;
+    border-radius: 10px;
+    font-size: 21px;
+    font-weight: 600;
+    font-family: "Segoe UI", Consolas, monospace;
+    background: #111111;
+    color: #FFFFFF;
+    box-shadow: 0 4px 12px rgba(17,17,17,0.12);
+  }
+  .keycap.light {
+    background: #FFFFFF;
+    color: #111111;
+    border: 1.5px solid #DADAD7;
+  }
+  .keycap.blue {
+    background: #1F6C9F;
+    color: #FFFFFF;
+  }
+  .key-sep {
+    font-size: 20px;
+    color: #8A8985;
+    font-weight: 500;
+  }
+
+  /* 右側モニター（1104 x 690） */
+  .monitor {
+    position: relative;
+    width: 1104px;
+    height: 690px;
+    flex: none;
+    border-radius: 18px;
+    background: #ECEAE5;
+    border: 1.5px solid #D8D6D0;
+    box-shadow: 0 28px 70px rgba(17,17,17,0.10), 0 4px 14px rgba(17,17,17,0.05);
+    overflow: hidden;
+  }
+  .monitor-grid {
+    position: absolute;
+    inset: 0;
+    background:
+      linear-gradient(to right, rgba(0,0,0,0.032) 1px, transparent 1px) 0 0 / 46px 46px,
+      linear-gradient(to bottom, rgba(0,0,0,0.032) 1px, transparent 1px) 0 0 / 46px 46px;
+  }
+  .taskbar {
+    position: absolute;
+    left: 0; right: 0; bottom: 0;
+    height: 44px;
+    background: rgba(255,255,255,0.84);
+    border-top: 1px solid rgba(0,0,0,0.07);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    z-index: 2;
+  }
+  .tb-icon {
+    width: 22px; height: 22px; border-radius: 5px;
+    background: #DCDAD4;
+  }
+  .tb-icon.active { background: #1F6C9F; }
+
+  .workarea {
+    position: absolute;
+    left: 0; top: 0;
+    width: 1104px;
+    height: 646px;
+  }
+
+  /* モックウィンドウ */
+  .win {
+    position: absolute;
+    border-radius: 12px;
+    background: #FFFFFF;
+    border: 1.5px solid #D9D8D3;
+    box-shadow: 0 10px 30px rgba(17,17,17,0.09);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+  .win.front {
+    z-index: 6;
+    border-color: #C7C6C0;
+    box-shadow: 0 18px 44px rgba(17,17,17,0.14);
+  }
+  .win-bar {
+    height: 36px;
+    padding: 0 14px;
+    background: #F9F9F8;
+    border-bottom: 1px solid #EAEAEA;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 14px;
+    font-weight: 500;
+    color: #2F3437;
+  }
+  .win-title-wrap {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .win-dot {
+    width: 10px; height: 10px; border-radius: 3px;
+    background: #1F6C9F;
+  }
+  .win-dot.muted { background: #A4A39F; }
+  .win-dot.warm { background: #8E7D6B; }
+  .win-dot.green { background: #346538; }
+  .win-controls {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: #8A8985;
+    font-size: 13px;
+  }
+  .pin-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: #111111;
+    color: #FFFFFF;
+    font-size: 11.5px;
+    font-weight: 600;
+    opacity: 0;
+    transform: scale(0.85);
+  }
+  .win-body {
+    flex: 1;
+    padding: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .skel {
+    height: 12px;
+    border-radius: 6px;
+    background: #EFEEEB;
+  }
+  .skel.head { height: 18px; width: 46%; background: #E3E2DD; }
+  .skel.card { flex: 1; border-radius: 8px; background: #F5F4F0; border: 1px solid #ECEBE7; }
+
+  /* 区画プレビュー（ホイールより必ず下 z-index: 12） */
+  .zone-preview {
+    position: absolute;
+    border-radius: 12px;
+    background: rgba(31, 108, 159, 0.16);
+    border: 2.5px solid rgba(31, 108, 159, 0.72);
+    box-shadow: 0 8px 28px rgba(31, 108, 159, 0.14);
+    pointer-events: none;
+    z-index: 12;
+    opacity: 0;
+  }
+
+  /* スナップホイール（常に最前面 z-index: 20） */
+  .wheel-layer {
+    position: absolute;
+    left: 0; top: 0;
+    width: 1104px;
+    height: 646px;
+    pointer-events: none;
+    z-index: 20;
+  }
+  .wheel-pill {
+    position: absolute;
+    transform: translate(-50%, 0);
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    padding: 7px 16px;
+    border-radius: 999px;
+    background: #111111;
+    color: #FFFFFF;
+    font-size: 16px;
+    font-weight: 500;
+    box-shadow: 0 10px 24px rgba(17,17,17,0.22);
+    white-space: nowrap;
+    opacity: 0;
+  }
+  .pill-key {
+    font-family: Consolas, monospace;
+    font-size: 13px;
+    padding: 2px 7px;
+    border-radius: 5px;
+    background: rgba(255,255,255,0.18);
+  }
+  .pill-ratios {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    margin-left: 4px;
+  }
+  .pill-ratio {
+    font-family: Consolas, monospace;
+    font-size: 13px;
+    padding: 2px 7px;
+    border-radius: 5px;
+    color: rgba(255,255,255,0.58);
+  }
+  .pill-ratio.on {
+    background: #1F6C9F;
+    color: #FFFFFF;
+    font-weight: 700;
+  }
+
+  /* カスタムスロット・ヒントチップ（Scene 5 用） */
+  .slot-toast {
+    position: absolute;
+    right: 26px;
+    top: 24px;
+    z-index: 24;
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 16px;
+    border-radius: 12px;
+    background: rgba(255,255,255,0.95);
+    border: 1.5px solid #D5D4CE;
+    box-shadow: 0 12px 30px rgba(17,17,17,0.10);
+    font-size: 15px;
+    font-weight: 500;
+    color: #111111;
+    opacity: 0;
+  }
+  .slot-toast-dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: #1F6C9F;
+  }
+
+  /* カーソル */
+  .cursor {
+    position: absolute;
+    width: 28px;
+    height: 28px;
+    pointer-events: none;
+    z-index: 28;
+    opacity: 0;
+    filter: drop-shadow(0 3px 6px rgba(0,0,0,0.22));
+  }
+</style>
+</head>
+<body>
+<div class="canvas">
+  <!-- 導入・終了ヒーロー -->
+  <div class="hero-layer" id="hero">
+    <div class="brand-row">
+      <img src="../../../assets/icons/app-large.svg" width="76" height="76" alt="">
+      <span class="brand-word">Snapwell</span>
+    </div>
+    <div class="hero-sub" id="hero-sub"></div>
+    <div class="hero-note" id="hero-note"></div>
+  </div>
+
+  <!-- メインデモステージ -->
+  <div class="stage-layer" id="stage" style="opacity:0">
+    <div class="copy-col" id="copy-col">
+      <div class="eyebrow" id="eyebrow"></div>
+      <h1 class="headline" id="headline"></h1>
+      <p class="body-copy" id="body-copy"></p>
+      <div class="keys-row" id="keys-row"></div>
+    </div>
+
+    <div class="monitor">
+      <div class="monitor-grid"></div>
+      <div class="workarea" id="workarea">
+        <div class="win" id="w2">
+          <div class="win-bar"><span class="win-title-wrap"><span class="win-dot muted"></span><span id="w2-t"></span></span><span class="win-controls">─ □ ×</span></div>
+          <div class="win-body"><div class="skel head"></div><div class="skel" style="width:82%"></div><div class="skel card"></div></div>
+        </div>
+        <div class="win" id="w3">
+          <div class="win-bar"><span class="win-title-wrap"><span class="win-dot warm"></span><span id="w3-t"></span></span><span class="win-controls">─ □ ×</span></div>
+          <div class="win-body"><div class="skel head"></div><div class="skel" style="width:74%"></div><div class="skel card"></div></div>
+        </div>
+        <div class="win" id="w4">
+          <div class="win-bar"><span class="win-title-wrap"><span class="win-dot green"></span><span id="w4-t"></span></span><span class="win-controls">─ □ ×</span></div>
+          <div class="win-body"><div class="skel head"></div><div class="skel" style="width:68%"></div><div class="skel card"></div></div>
+        </div>
+        <div class="win front" id="w1">
+          <div class="win-bar">
+            <span class="win-title-wrap"><span class="win-dot"></span><span id="w1-t"></span></span>
+            <span class="win-controls"><span class="pin-badge" id="pin-badge">Pinned</span> ─ □ ×</span>
+          </div>
+          <div class="win-body"><div class="skel head"></div><div class="skel" style="width:88%"></div><div class="skel" style="width:64%"></div><div class="skel card"></div></div>
+        </div>
+
+        <div class="zone-preview" id="preview"></div>
+        <div class="slot-toast" id="slot-toast"><span class="slot-toast-dot"></span><span id="slot-toast-text"></span></div>
+
+        <div class="wheel-layer">
+          <svg id="wheel-svg" width="1104" height="646" viewBox="0 0 1104 646"></svg>
+          <div class="wheel-pill" id="wheel-pill"></div>
+        </div>
+
+        <svg class="cursor" id="cursor" viewBox="0 0 28 28">
+          <path d="M5 3 L5 23 L10.2 18.2 L13.8 25 L16.6 23.6 L13 16.8 L20.5 16.8 Z" fill="#111111" stroke="#FFFFFF" stroke-width="1.8" stroke-linejoin="round"/>
+        </svg>
+      </div>
+      <div class="taskbar">
+        <div class="tb-icon"></div>
+        <div class="tb-icon active"></div>
+        <div class="tb-icon"></div>
+        <div class="tb-icon"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const params = new URLSearchParams(location.search);
+const LANG = params.get('lang') === 'ja' ? 'ja' : 'en';
+document.documentElement.lang = LANG;
+
+const TEXT = {
+  en: {
+    introSub: 'Snap Wheel',
+    introNote: 'Everything right under your cursor',
+    outroSub: 'Snapwell 1.1',
+    outroNote: 'Windows 11 · Free & Open Source',
+    wins: ['Notes', 'Photos', 'Mail', 'Browser'],
+    pinned: 'Always on top',
+    s1: {
+      eye: 'Snap Wheel',
+      h: 'Open right under your cursor',
+      b: 'Hold Alt + right-click, point to a slot, and release to snap.',
+      keys: ['Alt', '+', 'Right-click', 'or', 'Ctrl+Alt+E'],
+    },
+    s2: {
+      eye: 'Dynamic Ratios',
+      h: 'Scroll to resize on the fly',
+      b: 'Hover any half and spin the mouse wheel to switch 1/3, 1/2, or 2/3.',
+      keys: ['Wheel', '1/3', '1/2', '2/3'],
+    },
+    s3: {
+      eye: 'Radial Submenus',
+      h: 'Arrange every window in one motion',
+      b: 'Fan out submenus for thirds or full-screen grid, columns, and rows.',
+      keys: ['Layouts', 'Columns', 'Rows', 'Grid'],
+    },
+    s4: {
+      eye: 'Customizable',
+      h: 'Make all 16 slots yours',
+      b: 'Drag and drop actions like Always on Top, Minimize, Close, or Restore.',
+      keys: ['16 slots', 'Drag & drop'],
+      toast: 'Slot customized: Always on Top',
+    },
+    labels: {
+      right: 'Right half',
+      left: 'Left half',
+      layouts: 'Arrange windows',
+      grid: 'Grid',
+      pin: 'Always on top',
+    }
+  },
+  ja: {
+    introSub: 'スナップホイール',
+    introNote: 'カーソル直下で、思い通りに。',
+    outroSub: 'Snapwell 1.1',
+    outroNote: 'Windows 11 · 無料・オープンソース',
+    wins: ['メモ', '写真', 'メール', 'ブラウザー'],
+    pinned: '常に手前',
+    s1: {
+      eye: 'スナップホイール',
+      h: 'カーソル直下にすぐ開く',
+      b: 'Alt + 右クリックを押したまま選び、離すだけでウィンドウが収まります。',
+      keys: ['Alt', '+', '右クリック', 'または', 'Ctrl+Alt+E'],
+    },
+    s2: {
+      eye: '比率の切り替え',
+      h: 'ホイールで 1/3・1/2・2/3',
+      b: '半分を選びながらマウスホイールを回すと、その場で幅を切り替えられます。',
+      keys: ['ホイール', '1/3', '1/2', '2/3'],
+    },
+    s3: {
+      eye: '扇状サブメニュー',
+      h: '画面全体もひと筆で整列',
+      b: '外リングから 3 分割や画面の整列が扇状に広がり、複数窓を一度に並べます。',
+      keys: ['整列', '列', '行', 'グリッド'],
+    },
+    s4: {
+      eye: '自由なカスタマイズ',
+      h: '16 スロットを思い通りに',
+      b: '設定画面からドラッグ＆ドロップで配置。「常に手前」「最小化」「閉じる」も選べます。',
+      keys: ['16 スロット', 'ドラッグ＆ドロップ'],
+      toast: 'スロット割り当て: 常に手前',
+    },
+    labels: {
+      right: '右半分',
+      left: '左半分',
+      layouts: '画面を整列',
+      grid: 'グリッド',
+      pin: '常に手前',
+    }
+  }
+}[LANG];
+
+document.getElementById('w1-t').textContent = TEXT.wins[0];
+document.getElementById('w2-t').textContent = TEXT.wins[1];
+document.getElementById('w3-t').textContent = TEXT.wins[2];
+document.getElementById('w4-t').textContent = TEXT.wins[3];
+document.getElementById('pin-badge').textContent = TEXT.pinned;
+document.getElementById('slot-toast-text').textContent = TEXT.s4.toast;
+
+// 1D 臨界減衰ばね（feel と同じ物理モデル）
+class Spring {
+  constructor(val = 0, freq = 4.2, zeta = 1.0) {
+    this.x = val;
+    this.v = 0;
+    this.target = val;
+    this.omega = 2 * Math.PI * freq;
+    this.zeta = zeta;
+  }
+  set(v) { this.x = v; this.v = 0; this.target = v; }
+  to(t) { this.target = t; }
+  step(dt) {
+    const sub = 4;
+    const h = dt / sub;
+    for (let i = 0; i < sub; i++) {
+      const a = -this.omega * this.omega * (this.x - this.target) - 2 * this.zeta * this.omega * this.v;
+      this.v += a * h;
+      this.x += this.v * h;
+    }
+    return this.x;
+  }
+}
+
+class RectSpring {
+  constructor(x, y, w, h, freq = 3.2) {
+    this.x = new Spring(x, freq, 0.96);
+    this.y = new Spring(y, freq, 0.96);
+    this.w = new Spring(w, freq, 0.98);
+    this.h = new Spring(h, freq, 0.98);
+    this.op = new Spring(1, 4.5, 1.0);
+  }
+  set(x, y, w, h, op = 1) { this.x.set(x); this.y.set(y); this.w.set(w); this.h.set(h); this.op.set(op); }
+  to(x, y, w, h, op = 1) { this.x.to(x); this.y.to(y); this.w.to(w); this.h.to(h); this.op.to(op); }
+  step(dt) {
+    return { x: this.x.step(dt), y: this.y.step(dt), w: this.w.step(dt), h: this.h.step(dt), op: this.op.step(dt) };
+  }
+}
+
+const GAP = 14, EDGE = 14, WA_W = 1104, WA_H = 646;
+const HALF_W = (WA_W - 2 * EDGE - GAP) / 2;
+const HALF_H = (WA_H - 2 * EDGE - GAP) / 2;
+const FULL_H = WA_H - 2 * EDGE;
+
+const wins = [
+  { el: document.getElementById('w1'), s: new RectSpring(190, 96, 560, 420, 3.3) },
+  { el: document.getElementById('w2'), s: new RectSpring(460, 145, 500, 370, 3.1) },
+  { el: document.getElementById('w3'), s: new RectSpring(95, 195, 480, 350, 3.1) },
+  { el: document.getElementById('w4'), s: new RectSpring(320, 72, 510, 360, 3.1) },
+];
+wins[1].s.op.set(0); wins[2].s.op.set(0); wins[3].s.op.set(0);
+
+const previewS = new RectSpring(EDGE + HALF_W + GAP, EDGE, HALF_W, FULL_H, 5.2);
+previewS.op.set(0);
+
+const curX = new Spring(480, 4.2, 1.0);
+const curY = new Spring(320, 4.2, 1.0);
+const curOp = new Spring(0, 5.0, 1.0);
+const wheelScale = new Spring(0.86, 5.2, 1.0);
+const wheelOp = new Spring(0, 6.0, 1.0);
+const subExp = new Spring(0, 5.5, 1.0);
+const hoverPop = new Spring(0, 6.5, 1.0);
+const heroOp = new Spring(1, 4.2, 1.0);
+const stageOp = new Spring(0, 4.2, 1.0);
+const pinOp = new Spring(0, 5.5, 1.0);
+const toastOp = new Spring(0, 5.0, 1.0);
+
+let wheelCX = 552, wheelCY = 315;
+let hoverId = null;
+let submenu = null;
+let ratio = '1/2';
+let showRatio = false;
+let customMode = false;
+let pillLabel = '';
+let pillKey = '';
+let activeCopy = '';
+
+const INNER = [
+  { id: 'top',   angle: -90, icon: 'top' },
+  { id: 'tr',    angle: -45, icon: 'tr' },
+  { id: 'right', angle:   0, icon: 'right' },
+  { id: 'br',    angle:  45, icon: 'br' },
+  { id: 'bot',   angle:  90, icon: 'bot' },
+  { id: 'bl',    angle: 135, icon: 'bl' },
+  { id: 'left',  angle: 180, icon: 'left' },
+  { id: 'tl',    angle: 225, icon: 'tl' },
+];
+const OUTER_STD = [
+  { id: 'fill',    angle: -90, icon: 'fill' },
+  { id: 'grow',    angle: -45, icon: 'plus' },
+  { id: 'next',    angle:   0, icon: 'next' },
+  { id: 'shrink',  angle:  45, icon: 'minus' },
+  { id: 'center',  angle:  90, icon: 'center' },
+  { id: 'restore', angle: 135, icon: 'restore' },
+  { id: 'thirds',  angle: 180, icon: 'thirds' },
+  { id: 'layouts', angle: 225, icon: 'layouts' },
+];
+const OUTER_CUSTOM = [
+  { id: 'fill',    angle: -90, icon: 'fill' },
+  { id: 'pin',     angle: -45, icon: 'pin' },
+  { id: 'next',    angle:   0, icon: 'next' },
+  { id: 'min',     angle:  45, icon: 'min' },
+  { id: 'center',  angle:  90, icon: 'center' },
+  { id: 'close',   angle: 135, icon: 'close' },
+  { id: 'thirds',  angle: 180, icon: 'thirds' },
+  { id: 'layouts', angle: 225, icon: 'layouts' },
+];
+const SUB_LAYOUTS = [
+  { id: 'cols', angle: 189, sweep: 22, icon: 'cols' },
+  { id: 'rows', angle: 213, sweep: 22, icon: 'rows' },
+  { id: 'grid', angle: 237, sweep: 22, icon: 'grid' },
+  { id: 'main', angle: 261, sweep: 22, icon: 'main' },
+];
+
+function polar(cx, cy, r, deg) {
+  const rad = deg * Math.PI / 180;
+  return [cx + r * Math.cos(rad), cy + r * Math.sin(rad)];
+}
+function sectorPath(cx, cy, r0, r1, a0, a1) {
+  const [x1, y1] = polar(cx, cy, r1, a0);
+  const [x2, y2] = polar(cx, cy, r1, a1);
+  const [x3, y3] = polar(cx, cy, r0, a1);
+  const [x4, y4] = polar(cx, cy, r0, a0);
+  const lg = (a1 - a0) > 180 ? 1 : 0;
+  return `M ${x1.toFixed(1)} ${y1.toFixed(1)} A ${r1.toFixed(1)} ${r1.toFixed(1)} 0 ${lg} 1 ${x2.toFixed(1)} ${y2.toFixed(1)} L ${x3.toFixed(1)} ${y3.toFixed(1)} A ${r0.toFixed(1)} ${r0.toFixed(1)} 0 ${lg} 0 ${x4.toFixed(1)} ${y4.toFixed(1)} Z`;
+}
+function iconSvg(kind, x, y, c) {
+  const g = (s) => `<g transform="translate(${x.toFixed(1)},${y.toFixed(1)}) scale(1.22)" stroke="${c}" fill="none" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round">${s}</g>`;
+  const box = `<rect x="-7.5" y="-5.5" width="15" height="11" rx="1.6"/>`;
+  switch (kind) {
+    case 'left':    return g(`${box}<rect x="-7.5" y="-5.5" width="7.5" height="11" rx="1.1" fill="${c}" stroke="none"/>`);
+    case 'right':   return g(`${box}<rect x="0" y="-5.5" width="7.5" height="11" rx="1.1" fill="${c}" stroke="none"/>`);
+    case 'top':     return g(`${box}<rect x="-7.5" y="-5.5" width="15" height="5.5" rx="1.1" fill="${c}" stroke="none"/>`);
+    case 'bot':     return g(`${box}<rect x="-7.5" y="0" width="15" height="5.5" rx="1.1" fill="${c}" stroke="none"/>`);
+    case 'tl':      return g(`${box}<rect x="-7.5" y="-5.5" width="7.5" height="5.5" rx="1" fill="${c}" stroke="none"/>`);
+    case 'tr':      return g(`${box}<rect x="0" y="-5.5" width="7.5" height="5.5" rx="1" fill="${c}" stroke="none"/>`);
+    case 'bl':      return g(`${box}<rect x="-7.5" y="0" width="7.5" height="5.5" rx="1" fill="${c}" stroke="none"/>`);
+    case 'br':      return g(`${box}<rect x="0" y="0" width="7.5" height="5.5" rx="1" fill="${c}" stroke="none"/>`);
+    case 'fill':    return g(`${box}<rect x="-5" y="-3" width="10" height="6" rx="0.8" fill="${c}" stroke="none"/>`);
+    case 'center':  return g(`${box}<rect x="-3.2" y="-2.2" width="6.4" height="4.4" rx="0.8" fill="${c}" stroke="none"/>`);
+    case 'plus':    return g(`<line x1="-5" y1="0" x2="5" y2="0"/><line x1="0" y1="-5" x2="0" y2="5"/>`);
+    case 'minus':   return g(`<line x1="-5" y1="0" x2="5" y2="0"/>`);
+    case 'next':    return g(`<rect x="-7.5" y="-4" width="6.5" height="8" rx="1.1"/><path d="M 1.5 0 L 7 0 M 4.5 -2.8 L 7.2 0 L 4.5 2.8"/>`);
+    case 'restore': return g(`<path d="M 5.5 4.5 L 5.5 -1.5 L -5.5 -1.5 M -2.5 -4.5 L -5.8 -1.5 L -2.5 1.5"/>`);
+    case 'thirds':  return g(`${box}<line x1="-2.5" y1="-5.5" x2="-2.5" y2="5.5"/><line x1="2.5" y1="-5.5" x2="2.5" y2="5.5"/>`);
+    case 'layouts': return g(`${box}<line x1="0" y1="-5.5" x2="0" y2="5.5"/><line x1="0" y1="0" x2="7.5" y2="0"/>`);
+    case 'pin':     return g(`<path d="M -3.5 -5.5 L 3.5 -5.5 L 2.2 -1 L 4.5 1.2 L -4.5 1.2 L -2.2 -1 Z"/><line x1="0" y1="1.2" x2="0" y2="6"/>`);
+    case 'min':     return g(`<line x1="-5.5" y1="4.5" x2="5.5" y2="4.5"/>`);
+    case 'close':   return g(`<line x1="-4.5" y1="-4.5" x2="4.5" y2="4.5"/><line x1="4.5" y1="-4.5" x2="-4.5" y2="4.5"/>`);
+    case 'cols':    return g(`<rect x="-7" y="-5" width="3.6" height="10" rx="0.8" fill="${c}" stroke="none"/><rect x="-1.8" y="-5" width="3.6" height="10" rx="0.8" fill="${c}" stroke="none"/><rect x="3.4" y="-5" width="3.6" height="10" rx="0.8" fill="${c}" stroke="none"/>`);
+    case 'rows':    return g(`<rect x="-7" y="-5.2" width="14" height="2.8" rx="0.7" fill="${c}" stroke="none"/><rect x="-7" y="-1.4" width="14" height="2.8" rx="0.7" fill="${c}" stroke="none"/><rect x="-7" y="2.4" width="14" height="2.8" rx="0.7" fill="${c}" stroke="none"/>`);
+    case 'grid':    return g(`<rect x="-6.5" y="-5" width="5.5" height="4.2" rx="0.7" fill="${c}" stroke="none"/><rect x="1" y="-5" width="5.5" height="4.2" rx="0.7" fill="${c}" stroke="none"/><rect x="-6.5" y="0.8" width="5.5" height="4.2" rx="0.7" fill="${c}" stroke="none"/><rect x="1" y="0.8" width="5.5" height="4.2" rx="0.7" fill="${c}" stroke="none"/>`);
+    case 'main':    return g(`<rect x="-7" y="-5" width="7.2" height="10" rx="0.8" fill="${c}" stroke="none"/><rect x="1.8" y="-5" width="5.2" height="4.2" rx="0.7" fill="${c}" stroke="none"/><rect x="1.8" y="0.8" width="5.2" height="4.2" rx="0.7" fill="${c}" stroke="none"/>`);
+    default: return '';
+  }
+}
+
+function setCopy(key, activeChip = null) {
+  const c = TEXT[key];
+  document.getElementById('eyebrow').textContent = c.eye;
+  document.getElementById('headline').textContent = c.h;
+  document.getElementById('body-copy').textContent = c.b;
+  const row = document.getElementById('keys-row');
+  row.innerHTML = c.keys.map(k => {
+    if (k === '+' || k === 'or' || k === 'または') return `<span class="key-sep">${k}</span>`;
+    const cls = (k === activeChip) ? 'keycap blue' : (['1/3','1/2','2/3','Columns','Rows','Grid','列','行','グリッド','Drag & drop','ドラッグ＆ドロップ'].includes(k) ? 'keycap light' : 'keycap');
+    return `<span class="${cls}">${k}</span>`;
+  }).join('');
+}
+
+const cues = [];
+const fired = new Set();
+function cue(id, name, t) {
+  if (fired.has(id)) return;
+  fired.add(id);
+  cues.push({ name, t: Number(t.toFixed(3)) });
+}
+
+let t = 0;
+window.__duration = 22.0;
+window.__cues = cues;
+
+function applyTimeline(sec) {
+  // 0.0 - 2.3: 導入ヒーロー
+  if (sec < 2.2) {
+    document.getElementById('hero-sub').textContent = TEXT.introSub;
+    document.getElementById('hero-note').textContent = TEXT.introNote;
+    heroOp.to(1);
+    stageOp.to(0);
+    if (sec >= 0.25) cue('intro_open', 'wheel_open', sec);
+  }
+  // 2.2 - 6.8: Scene 1 — Alt + 右クリック → 右半分スナップ
+  else if (sec < 6.8) {
+    heroOp.to(0);
+    stageOp.to(1);
+    if (activeCopy !== 's1') { activeCopy = 's1'; setCopy('s1'); }
+    customMode = false;
+    submenu = null; subExp.to(0);
+    if (sec < 2.75) {
+      curOp.to(1); curX.to(552); curY.to(315);
+      wheelOp.to(0); wheelScale.to(0.86);
+      previewS.op.to(0);
+    } else if (sec < 3.65) {
+      cue('s1_open', 'wheel_open', sec);
+      wheelCX = 552; wheelCY = 315;
+      wheelOp.to(1); wheelScale.to(1);
+      hoverId = null; pillLabel = ''; showRatio = false;
+    } else if (sec < 5.35) {
+      cue('s1_hover', 'petal_tick', sec);
+      curX.to(552 + 76); curY.to(315);
+      if (hoverId !== 'right') { hoverId = 'right'; hoverPop.set(0); hoverPop.to(1); }
+      pillLabel = TEXT.labels.right; pillKey = '→'; showRatio = true; ratio = '1/2';
+      previewS.to(EDGE + HALF_W + GAP, EDGE, HALF_W, FULL_H, 1);
+    } else {
+      cue('s1_land', 'snap_land', sec);
+      wheelOp.to(0); wheelScale.to(0.90);
+      previewS.op.to(0);
+      hoverId = null; pillLabel = '';
+      wins[0].s.to(EDGE + HALF_W + GAP, EDGE, HALF_W, FULL_H, 1);
+    }
+  }
+  // 6.8 - 11.2: Scene 2 — ホイール比率切替 1/2 → 2/3 → 1/3 → 左 2/3 着地
+  else if (sec < 11.2) {
+    if (activeCopy !== 's2') { activeCopy = 's2'; setCopy('s2', '1/2'); }
+    if (sec < 7.3) {
+      curX.to(520); curY.to(315);
+    } else if (sec < 8.1) {
+      cue('s2_open', 'wheel_open', sec);
+      wheelCX = 520; wheelCY = 315;
+      wheelOp.to(1); wheelScale.to(1);
+      curX.to(520 - 76); curY.to(315);
+      if (hoverId !== 'left') { hoverId = 'left'; hoverPop.set(0); hoverPop.to(1); }
+      pillLabel = TEXT.labels.left; pillKey = '←'; showRatio = true; ratio = '1/2';
+      previewS.to(EDGE, EDGE, HALF_W, FULL_H, 1);
+    } else if (sec < 8.95) {
+      cue('s2_r1', 'petal_tick', sec);
+      ratio = '2/3'; setCopy('s2', '2/3');
+      previewS.to(EDGE, EDGE, (WA_W - 2 * EDGE - GAP) * 2 / 3, FULL_H, 1);
+    } else if (sec < 9.85) {
+      cue('s2_r2', 'petal_tick', sec);
+      ratio = '1/3'; setCopy('s2', '1/3');
+      previewS.to(EDGE, EDGE, (WA_W - 2 * EDGE - GAP) / 3, FULL_H, 1);
+    } else if (sec < 10.25) {
+      cue('s2_r3', 'petal_tick', sec);
+      ratio = '2/3'; setCopy('s2', '2/3');
+      previewS.to(EDGE, EDGE, (WA_W - 2 * EDGE - GAP) * 2 / 3, FULL_H, 1);
+    } else {
+      cue('s2_land', 'snap_land', sec);
+      wheelOp.to(0); wheelScale.to(0.90);
+      previewS.op.to(0);
+      hoverId = null; pillLabel = ''; showRatio = false;
+      wins[0].s.to(EDGE, EDGE, (WA_W - 2 * EDGE - GAP) * 2 / 3, FULL_H, 1);
+    }
+  }
+  // 11.2 - 15.8: Scene 3 — 外リング「画面を整列」→ 扇状サブメニュー → グリッド一斉整列
+  else if (sec < 15.8) {
+    if (activeCopy !== 's3') {
+      activeCopy = 's3'; setCopy('s3');
+      wins[1].s.to(490, 130, 480, 360, 1);
+      wins[2].s.to(110, 210, 470, 340, 1);
+      wins[3].s.to(330, 68, 490, 350, 1);
+    }
+    if (sec < 11.8) {
+      curX.to(560); curY.to(330);
+    } else if (sec < 12.6) {
+      cue('s3_open', 'wheel_open', sec);
+      wheelCX = 560; wheelCY = 330;
+      wheelOp.to(1); wheelScale.to(1);
+      curX.to(560 - 94); curY.to(330 - 94);
+      if (hoverId !== 'layouts') { hoverId = 'layouts'; hoverPop.set(0); hoverPop.to(1); }
+      submenu = 'layouts'; subExp.to(1);
+      cue('s3_fan', 'submenu_fan', sec);
+      pillLabel = TEXT.labels.layouts; pillKey = 'L'; showRatio = false;
+    } else if (sec < 13.95) {
+      cue('s3_sub', 'petal_tick', sec);
+      const [sx, sy] = polar(560, 330, 178, 237);
+      curX.to(sx); curY.to(sy);
+      if (hoverId !== 'grid') { hoverId = 'grid'; hoverPop.set(0); hoverPop.to(1); }
+      setCopy('s3', LANG === 'ja' ? 'グリッド' : 'Grid');
+      pillLabel = TEXT.labels.grid; pillKey = 'L';
+    } else {
+      cue('s3_arrange', 'arrange_grid', sec);
+      wheelOp.to(0); wheelScale.to(0.90); subExp.to(0);
+      hoverId = null; pillLabel = '';
+      wins[0].s.to(EDGE, EDGE, HALF_W, HALF_H, 1);
+      wins[1].s.to(EDGE + HALF_W + GAP, EDGE, HALF_W, HALF_H, 1);
+      wins[2].s.to(EDGE, EDGE + HALF_H + GAP, HALF_W, HALF_H, 1);
+      wins[3].s.to(EDGE + HALF_W + GAP, EDGE + HALF_H + GAP, HALF_W, HALF_H, 1);
+    }
+  }
+  // 15.8 - 19.4: Scene 4 — 16 スロットカスタム（常に手前・最小化・閉じる）
+  else if (sec < 19.4) {
+    if (activeCopy !== 's4') { activeCopy = 's4'; setCopy('s4'); }
+    customMode = true;
+    submenu = null; subExp.to(0);
+    if (sec < 16.3) {
+      curX.to(552); curY.to(315);
+    } else if (sec < 17.65) {
+      cue('s4_open', 'wheel_open', sec);
+      wheelCX = 552; wheelCY = 315;
+      wheelOp.to(1); wheelScale.to(1);
+      toastOp.to(1);
+      const [px, py] = polar(552, 315, 134, -45);
+      curX.to(px); curY.to(py);
+      if (hoverId !== 'pin') { hoverId = 'pin'; hoverPop.set(0); hoverPop.to(1); }
+      pillLabel = TEXT.labels.pin; pillKey = ''; showRatio = false;
+    } else {
+      cue('s4_pin', 'pin_pop', sec);
+      wheelOp.to(0); wheelScale.to(0.90);
+      toastOp.to(0);
+      hoverId = null; pillLabel = '';
+      pinOp.to(1);
+      wins[0].s.to(160, 74, 580, 430, 1);
+    }
+  }
+  // 19.4 - 22.0: エンディングロゴ
+  else {
+    document.getElementById('hero-sub').textContent = TEXT.outroSub;
+    document.getElementById('hero-note').textContent = TEXT.outroNote;
+    stageOp.to(0);
+    heroOp.to(1);
+    curOp.to(0);
+    wheelOp.to(0);
+    cue('outro_logo', 'logo_chime', sec);
+  }
+}
+
+function renderWheel(op, sc, subP, popP) {
+  const svg = document.getElementById('wheel-svg');
+  const pill = document.getElementById('wheel-pill');
+  if (op < 0.01) {
+    svg.innerHTML = '';
+    pill.style.opacity = '0';
+    return;
+  }
+  const cx = wheelCX, cy = wheelCY;
+  const gap = 3.4;
+  const rHub = 34 * sc;
+  const rIn0 = 42 * sc, rIn1 = 96 * sc;
+  const rOut0 = 104 * sc, rOut1 = 152 * sc;
+  const rSub0 = (152 + 8 * subP) * sc, rSub1 = (152 + 56 * subP) * sc;
+  const outerList = customMode ? OUTER_CUSTOM : OUTER_STD;
+
+  let out = `<defs><filter id="wsh" x="-25%" y="-25%" width="150%" height="150%"><feDropShadow dx="0" dy="6" stdDeviation="9" flood-color="rgba(17,17,17,0.14)"/></filter></defs>`;
+  out += `<g opacity="${op.toFixed(3)}">`;
+
+  const drawRing = (items, r0, r1, isInner) => {
+    for (const item of items) {
+      const hov = item.id === hoverId || (item.id === 'layouts' && submenu === 'layouts');
+      const a0 = item.angle - 22.5 + gap / 2;
+      const a1 = item.angle + 22.5 - gap / 2;
+      const fill = hov ? '#111111' : (isInner ? '#FFFFFF' : '#F6F5F2');
+      const stroke = hov ? '#111111' : '#CBCAC5';
+      const ic = hov ? '#FFFFFF' : (isInner ? '#111111' : '#6B6A67');
+      const [ix, iy] = polar(cx, cy, (r0 + r1) / 2, item.angle);
+      let tr = '';
+      if (hov) {
+        const [dx, dy] = polar(0, 0, 5.0 * popP, item.angle);
+        tr = ` transform="translate(${dx.toFixed(1)},${dy.toFixed(1)})"`;
+      }
+      out += `<g${tr} filter="url(#wsh)"><path d="${sectorPath(cx, cy, r0, r1, a0, a1)}" fill="${fill}" stroke="${stroke}" stroke-width="${hov ? 1.5 : 1.1}"/>${iconSvg(item.icon, ix, iy, ic)}</g>`;
+    }
+  };
+  drawRing(outerList, rOut0, rOut1, false);
+  drawRing(INNER, rIn0, rIn1, true);
+
+  if (subP > 0.02) {
+    out += `<g opacity="${Math.min(1, subP).toFixed(3)}">`;
+    for (const item of SUB_LAYOUTS) {
+      const hov = item.id === hoverId;
+      const half = item.sweep / 2 - 1.1;
+      const fill = hov ? '#111111' : '#FFFFFF';
+      const stroke = hov ? '#111111' : '#CBCAC5';
+      const ic = hov ? '#FFFFFF' : '#111111';
+      const [ix, iy] = polar(cx, cy, (rSub0 + rSub1) / 2, item.angle);
+      let tr = '';
+      if (hov) {
+        const [dx, dy] = polar(0, 0, 5.0 * popP, item.angle);
+        tr = ` transform="translate(${dx.toFixed(1)},${dy.toFixed(1)})"`;
+      }
+      out += `<g${tr} filter="url(#wsh)"><path d="${sectorPath(cx, cy, rSub0, rSub1, item.angle - half, item.angle + half)}" fill="${fill}" stroke="${stroke}" stroke-width="${hov ? 1.5 : 1.1}"/>${iconSvg(item.icon, ix, iy, ic)}</g>`;
+    }
+    out += `</g>`;
+  }
+
+  // 透過ハブ
+  out += `<circle cx="${cx}" cy="${cy}" r="${rHub.toFixed(1)}" fill="rgba(255,255,255,0.45)" stroke="#CBCAC5" stroke-width="1.2" stroke-dasharray="4 3"/>`;
+  out += `<path d="M ${cx-5} ${cy-5} L ${cx+5} ${cy+5} M ${cx+5} ${cy-5} L ${cx-5} ${cy+5}" stroke="#6B6A67" stroke-width="1.6" stroke-linecap="round"/>`;
+  out += `</g>`;
+  svg.innerHTML = out;
+
+  if (pillLabel) {
+    const keyHtml = pillKey ? `<span class="pill-key">${pillKey}</span>` : '';
+    const ratioHtml = showRatio ? `<span class="pill-ratios">${['1/3','1/2','2/3'].map(r => `<span class="pill-ratio${r===ratio?' on':''}">${r}</span>`).join('')}</span>` : '';
+    pill.innerHTML = `${pillLabel}${keyHtml}${ratioHtml}`;
+    pill.style.left = `${cx}px`;
+    pill.style.top = `${cy + 168 * sc}px`;
+    pill.style.opacity = op.toFixed(3);
+  } else {
+    pill.style.opacity = '0';
+  }
+}
+
+window.__tick = function (ms) {
+  const dt = ms / 1000;
+  t += dt;
+  applyTimeline(t);
+
+  document.getElementById('hero').style.opacity = Math.max(0, Math.min(1, heroOp.step(dt))).toFixed(3);
+  document.getElementById('stage').style.opacity = Math.max(0, Math.min(1, stageOp.step(dt))).toFixed(3);
+
+  for (const w of wins) {
+    const r = w.s.step(dt);
+    w.el.style.left = `${r.x.toFixed(1)}px`;
+    w.el.style.top = `${r.y.toFixed(1)}px`;
+    w.el.style.width = `${Math.max(10, r.w).toFixed(1)}px`;
+    w.el.style.height = `${Math.max(10, r.h).toFixed(1)}px`;
+    w.el.style.opacity = Math.max(0, Math.min(1, r.op)).toFixed(3);
+  }
+
+  const pr = previewS.step(dt);
+  const prEl = document.getElementById('preview');
+  prEl.style.left = `${pr.x.toFixed(1)}px`;
+  prEl.style.top = `${pr.y.toFixed(1)}px`;
+  prEl.style.width = `${Math.max(10, pr.w).toFixed(1)}px`;
+  prEl.style.height = `${Math.max(10, pr.h).toFixed(1)}px`;
+  prEl.style.opacity = Math.max(0, Math.min(1, pr.op)).toFixed(3);
+
+  const pb = document.getElementById('pin-badge');
+  const po = Math.max(0, Math.min(1, pinOp.step(dt)));
+  pb.style.opacity = po.toFixed(3);
+  pb.style.transform = `scale(${(0.85 + 0.15 * po).toFixed(3)})`;
+
+  document.getElementById('slot-toast').style.opacity = Math.max(0, Math.min(1, toastOp.step(dt))).toFixed(3);
+
+  const cx = curX.step(dt), cy = curY.step(dt), cop = Math.max(0, Math.min(1, curOp.step(dt)));
+  const curEl = document.getElementById('cursor');
+  curEl.style.left = `${cx.toFixed(1)}px`;
+  curEl.style.top = `${cy.toFixed(1)}px`;
+  curEl.style.opacity = cop.toFixed(3);
+
+  renderWheel(
+    Math.max(0, Math.min(1, wheelOp.step(dt))),
+    wheelScale.step(dt),
+    Math.max(0, subExp.step(dt)),
+    Math.max(0, Math.min(1, hoverPop.step(dt)))
+  );
+};
+
+// 初期表示
+window.__tick(0.001);
+</script>
+</body>
+</html>
