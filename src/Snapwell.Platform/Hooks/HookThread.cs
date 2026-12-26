@@ -80,7 +80,19 @@ public sealed class HookThread : IDisposable
     private RehookRequest? _rehookRequest;
     private int _rehookCount;
     private int _mouseTracking;
+    private const int TriggerModifiersBits = 4;
+    private const long TriggerModifiersMask = (1L << TriggerModifiersBits) - 1;
+    private const int CancelledHold = 1;
+    // _wheelRightHeld の状態。SwallowRelease は取り消し済みで、次の解放を握りつぶすだけ。
+    private const int RightIdle = 0;
+    private const int RightHolding = 1;
+    private const int RightSwallowRelease = 2;
+
     private int _wheelCapture;
+    private readonly Func<uint, bool> _isKeyDown;
+    // 下位 4 ビットが修飾キー、残りが世代。コールバックが組を食い違いなく読めるよう 1 語にまとめる。
+    private long _wheelTriggerState;
+    private int _wheelRightHeld;
     // Platform の CsWin32 の一覧に無いので、値を直接持つ。
     private const uint WmMouseWheel = 0x020A;
     private int _completed;
@@ -110,8 +122,9 @@ public sealed class HookThread : IDisposable
     private sealed record RehookRequest(HookRehookReport Detail);
 
     internal HookThread(HotkeyMatcher matcher, int capacity, IHookApi api, IDummyKeySender? dummyKeySender = null,
-        int healthPollMs = Timeout.Infinite)
+        int healthPollMs = Timeout.Infinite, Func<uint, bool>? isKeyDown = null)
     {
+        _isKeyDown = isKeyDown ?? HotkeyMatcher.IsKeyDownInOs;
         _healthPollMs = healthPollMs;
         ArgumentOutOfRangeException.ThrowIfLessThan(capacity, 1);
         _matcher = matcher;
@@ -139,6 +152,34 @@ public sealed class HookThread : IDisposable
         get => Volatile.Read(ref _wheelCapture) != 0;
         set => Volatile.Write(ref _wheelCapture, value ? 1 : 0);
     }
+
+    /// <summary>
+    /// この修飾キーだけを押した右クリックを握りつぶして配送する。None なら右クリックに手を出さない。
+    /// </summary>
+    public KeyModifiers WheelTriggerModifiers
+    {
+        get => (KeyModifiers)(Volatile.Read(ref _wheelTriggerState) & TriggerModifiersMask);
+        set
+        {
+            // 抑止済みの押下は忘れない。対の解放が前面アプリへ通ると、コンテキストメニューが出る。
+            long current;
+            long next;
+            do
+            {
+                current = Volatile.Read(ref _wheelTriggerState);
+                if ((current & TriggerModifiersMask) == (long)value)
+                {
+                    return;
+                }
+
+                next = (((current >> TriggerModifiersBits) + 1) << TriggerModifiersBits) | (long)value;
+            }
+            while (Interlocked.CompareExchange(ref _wheelTriggerState, next, current) != current);
+        }
+    }
+
+    /// <summary>起動設定が変わるたびに増える番号。配送を待つ間に古くなった押下を見分ける。</summary>
+    public long WheelTriggerGeneration => Volatile.Read(ref _wheelTriggerState) >> TriggerModifiersBits;
 
     /// <summary>
     /// 低レベルフックを張り直したあとに、フックのスレッドとは別のスレッドで呼ぶ。記録用で、重い処理をしてよい。
@@ -332,6 +373,7 @@ public sealed class HookThread : IDisposable
 
             // static 関数ポインターは回収されない。解除後のコールバックも null を見て終了する。
             _current = null;
+            Volatile.Write(ref _wheelRightHeld, 0);
             _dummyKeys?.Dispose();
             Volatile.Write(ref _completed, 1);
             _wake.Set();
@@ -444,6 +486,12 @@ public sealed class HookThread : IDisposable
             _keyboardHook = keyboard;
             // 外されていた間の解放を取り逃している。握りつぶしの記録や押下状態を捨てる。
             _matcher.Reset();
+            // 対の解放が届くとは限らないので、ホイールを閉じさせる。フックのスレッドで積むため順序は保たれる。
+            // 解放があとから届くことはあるので、抑止だけは残す。
+            if (Interlocked.CompareExchange(ref _wheelRightHeld, RightSwallowRelease, RightHolding) == RightHolding)
+            {
+                Enqueue(new RawHookEvent(RawHookKind.WheelTrigger, Detail: CancelledHold));
+            }
         }
         else
         {
@@ -504,6 +552,8 @@ public sealed class HookThread : IDisposable
             RawHookKind.MouseButton => new MouseButton((MouseButtonKind)raw.Detail, raw.IsDown, raw.X, raw.Y, raw.Time),
             RawHookKind.MouseMove => new MouseMoved(raw.X, raw.Y, raw.Time),
             RawHookKind.MouseWheel => new MouseWheel(raw.Detail, raw.X, raw.Y, raw.Time),
+            RawHookKind.WheelTrigger => new WheelTrigger(raw.IsDown, raw.X, raw.Y, raw.Time, raw.Generation,
+                Cancelled: raw.Detail == CancelledHold),
             _ => new KeyChord(raw.Detail),
         };
         _events.Write(value);
@@ -535,6 +585,59 @@ public sealed class HookThread : IDisposable
             Detail: unchecked((short)(mouseData >> 16))));
         return true;
     }
+
+    /// <summary>ホイールを開く右クリックを配送へ積み、握りつぶすなら true を返す。</summary>
+    internal bool ProcessWheelTrigger(uint message, int x, int y, uint time)
+    {
+        bool isDown;
+        var generation = 0L;
+        if (message == PInvoke.WM_RBUTTONDOWN)
+        {
+            var state = Volatile.Read(ref _wheelTriggerState);
+            var trigger = (KeyModifiers)(state & TriggerModifiersMask);
+            generation = state >> TriggerModifiersBits;
+            isDown = trigger != KeyModifiers.None && ReadModifiers() == trigger;
+            // 一致しない押下でも書き直し、解放を取り逃した記録で次の右クリックの解放だけを奪わない。
+            Volatile.Write(ref _wheelRightHeld, isDown ? RightHolding : RightIdle);
+            if (!isDown)
+            {
+                return false;
+            }
+
+            if ((trigger & KeyModifiers.Alt) != 0)
+            {
+                // Alt を離したときに前面アプリのメニューバーへ移るのを、間にキーを挟んで防ぐ (実機未確認)。
+                _dummyKeys?.Request();
+            }
+        }
+        else if (message == PInvoke.WM_RBUTTONUP)
+        {
+            // 修飾キーを先に離しても、押下と対の解放は握りつぶしてコンテキストメニューを出さない。
+            var held = Interlocked.Exchange(ref _wheelRightHeld, RightIdle);
+            if (held != RightHolding)
+            {
+                // 取り消し済みのホールドの解放は、確定させないので配送しない。
+                return held == RightSwallowRelease;
+            }
+
+            isDown = false;
+        }
+        else
+        {
+            return false;
+        }
+
+        Enqueue(new RawHookEvent(RawHookKind.WheelTrigger, X: x, Y: y, Time: time, IsDown: isDown,
+            Generation: generation));
+        return true;
+    }
+
+    // フックの中で待たないよう、OS が見ている押下状態をその場で読む。追跡値と違い、取り逃しが残らない。
+    private KeyModifiers ReadModifiers() =>
+        (_isKeyDown(0x11) ? KeyModifiers.Control : KeyModifiers.None) |
+        (_isKeyDown(0x12) ? KeyModifiers.Alt : KeyModifiers.None) |
+        (_isKeyDown(0x10) ? KeyModifiers.Shift : KeyModifiers.None) |
+        (_isKeyDown(0x5B) || _isKeyDown(0x5C) ? KeyModifiers.Win : KeyModifiers.None);
 
     internal bool ProcessKey(uint virtualKey, bool isDown, bool injected = false)
     {
@@ -611,6 +714,11 @@ public sealed class HookThread : IDisposable
         var mouse = (MSLLHOOKSTRUCT*)data.Value;
         var messageId = (uint)message.Value;
         if (owner.ProcessWheel(messageId, mouse->mouseData, mouse->pt.X, mouse->pt.Y, mouse->time))
+        {
+            return true;
+        }
+
+        if (owner.ProcessWheelTrigger(messageId, mouse->pt.X, mouse->pt.Y, mouse->time))
         {
             return true;
         }

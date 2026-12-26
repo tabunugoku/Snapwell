@@ -37,5 +37,11 @@ public sealed record MouseMoved(int X, int Y, uint TimeMs) : HookEvent;
 /// <summary>抑止したマウスホイールの回転量 (上が正、1 目盛りは 120) と物理ピクセルの位置。</summary>
 public sealed record MouseWheel(int Delta, int X, int Y, uint TimeMs) : HookEvent;
 
+/// <summary>握りつぶした、ホイールを開く修飾キー＋右ボタンの押下と解放。位置は物理ピクセル。</summary>
+/// <param name="Generation">押下を照合した起動設定の世代。解放と取り消しでは使わない。</param>
+/// <param name="Cancelled">解放を受け取れなくなったホールドの取り消し。位置は持たない。</param>
+public sealed record WheelTrigger(bool IsDown, int X, int Y, uint TimeMs, long Generation = 0,
+    bool Cancelled = false) : HookEvent;
+
 /// <summary>設定済みのホットキーとの一致。</summary>
 public sealed record KeyChord(int Id) : HookEvent;
