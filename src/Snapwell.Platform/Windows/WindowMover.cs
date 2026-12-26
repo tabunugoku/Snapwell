@@ -46,6 +46,17 @@ public interface IWindowPositionApi
 
     /// <summary>ウィンドウ矩形の一覧を一括で適用する。</summary>
     bool ApplyBatch(IReadOnlyList<NativeWindowPlacement> placements, bool positionOnly);
+
+    // 以下はスナップホイールの操作。移動だけを扱う実装は、何もしない既定のままでよい。
+
+    /// <summary>ウィンドウを最小化する。</summary>
+    bool Minimize(nint handle) => false;
+
+    /// <summary>常に手前の表示を切り替える。</summary>
+    bool ToggleTopMost(nint handle) => false;
+
+    /// <summary>ウィンドウに閉じる要求を送る。閉じるかどうかは相手のアプリが決める。</summary>
+    bool CloseWindow(nint handle) => false;
 }
 
 /// <summary>枠の補正と最大化の解除を調整する移動サービス。</summary>
