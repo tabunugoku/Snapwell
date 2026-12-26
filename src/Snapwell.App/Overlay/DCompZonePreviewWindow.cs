@@ -61,7 +61,7 @@ internal sealed unsafe class DCompZonePreviewWindow : IZonePreviewSurface, IZone
         }
 
         _graphics = new(_window);
-        _zOrderApi = new(_window);
+        _zOrderApi = new(_window, OverlayLayer.Preview);
         _zOrder = new(_zOrderApi, generation, diagnostic);
     }
 
@@ -96,9 +96,16 @@ internal sealed unsafe class DCompZonePreviewWindow : IZonePreviewSurface, IZone
 
     void IZonePreviewSteps.Commit() => _graphics.Commit();
 
-    void IZonePreviewSteps.Raise() => _zOrder.Show();
+    // 重なりは見せた後の Reveal で決める。SW_SHOWNA は非表示からの表示で先頭へ持ち上げることがある (実機未確認)。
+    void IZonePreviewSteps.Raise()
+    {
+    }
 
-    void IZonePreviewSteps.Reveal() => PInvoke.ShowWindow(_window, SHOW_WINDOW_CMD.SW_SHOWNA);
+    void IZonePreviewSteps.Reveal()
+    {
+        PInvoke.ShowWindow(_window, SHOW_WINDOW_CMD.SW_SHOWNA);
+        _zOrder.Show();
+    }
 
     bool IZonePreviewSteps.TryRecover(Exception exception)
     {

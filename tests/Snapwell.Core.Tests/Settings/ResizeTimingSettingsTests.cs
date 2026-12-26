@@ -22,10 +22,10 @@ public sealed class ResizeTimingSettingsTests : IDisposable
         var loaded = SettingsStores.Portable(SettingsPath).Load();
         Assert.False(loaded.IsReadOnly);
         Assert.Equal(SizeChangeTiming.OnLand, loaded.Value.ResizeTiming);
-        Assert.Equal(13, loaded.Value.SchemaVersion);
+        Assert.Equal(14, loaded.Value.SchemaVersion);
         var imported = SettingsTransfer.Apply(new(), SettingsTransfer.Read(SettingsPath, new()));
         Assert.Equal(SizeChangeTiming.OnLand, imported.ResizeTiming);
-        Assert.Equal(13, imported.SchemaVersion);
+        Assert.Equal(14, imported.SchemaVersion);
     }
 
     /// <summary>追加項目のない旧版も着地時へ移行する。</summary>
@@ -35,7 +35,7 @@ public sealed class ResizeTimingSettingsTests : IDisposable
         File.WriteAllText(SettingsPath, """{"SchemaVersion":12}""");
         var loaded = SettingsStores.Portable(SettingsPath).Load().Value;
         Assert.Equal(SizeChangeTiming.OnLand, loaded.ResizeTiming);
-        Assert.Equal(13, loaded.SchemaVersion);
+        Assert.Equal(14, loaded.SchemaVersion);
     }
 
     /// <summary>保存と読み込みで移動中のサイズ変更を保つ。</summary>
@@ -46,7 +46,7 @@ public sealed class ResizeTimingSettingsTests : IDisposable
         store.Save(new() { ResizeTiming = SizeChangeTiming.WhileMoving });
         var loaded = store.Load().Value;
         Assert.Equal(SizeChangeTiming.WhileMoving, loaded.ResizeTiming);
-        Assert.Equal(13, loaded.SchemaVersion);
+        Assert.Equal(14, loaded.SchemaVersion);
     }
 
     /// <summary>数値として読める未定義値はほかの設定を保ったまま既定へ戻す。</summary>

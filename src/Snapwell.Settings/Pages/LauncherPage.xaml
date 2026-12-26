@@ -128,29 +128,31 @@
             <Setter Property="BorderBrush" Value="{ThemeResource SnapwellInkBrush}" />
         </Style>
     </Page.Resources>
-    <ScrollViewer HorizontalScrollBarVisibility="Disabled">
-        <StackPanel Padding="32,32,32,40">
-            <TextBlock l:Loc.Uid="Launcher_Title" Style="{StaticResource SnapwellPageTitleStyle}" />
-            <TextBlock l:Loc.Uid="Launcher_Lead" Style="{StaticResource SnapwellLeadTextStyle}" />
-            <StackPanel Orientation="Horizontal" Spacing="8">
-                <Button l:Loc.Uid="Launcher_SelectAll" Style="{StaticResource SnapwellActionButtonStyle}"
-                        Click="All_Click" />
-                <Button l:Loc.Uid="Launcher_ClearAll" Style="{StaticResource SnapwellActionButtonStyle}"
-                        Click="None_Click" />
-                <Button l:Loc.Uid="Launcher_Reset" Style="{StaticResource SnapwellActionButtonStyle}"
-                        Click="Default_Click" />
-            </StackPanel>
-            <TextBlock x:Name="Count" Margin="0,12,0,12" Style="{StaticResource SnapwellHintTextStyle}" />
-            <StackPanel x:Name="Groups" Spacing="14" />
-            <TextBlock l:Loc.Uid="Launcher_PreviewTitle" Style="{StaticResource SnapwellGroupTitleStyle}" />
-            <Border Style="{StaticResource SnapwellRowsBorderStyle}" Padding="16">
-                <StackPanel Spacing="12">
-                    <TextBlock l:Loc.Uid="Launcher_PreviewTarget" Style="{StaticResource SnapwellHintTextStyle}" />
-                    <Grid x:Name="Preview" />
-                    <TextBlock l:Loc.Uid="Launcher_EmptyHint" x:Name="EmptyHint" TextWrapping="Wrap"
-                               Style="{StaticResource SnapwellHintTextStyle}" />
+    <Grid x:Name="Root">
+        <ScrollViewer HorizontalScrollBarVisibility="Disabled" ViewChanging="Scroll_ViewChanging">
+            <StackPanel Padding="32,32,32,40">
+                <TextBlock l:Loc.Uid="Launcher_Title" Style="{StaticResource SnapwellPageTitleStyle}" />
+                <TextBlock l:Loc.Uid="Launcher_Lead" Style="{StaticResource SnapwellLeadTextStyle}" />
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Button l:Loc.Uid="Launcher_SelectAll" Style="{StaticResource SnapwellActionButtonStyle}"
+                            Click="All_Click" />
+                    <Button l:Loc.Uid="Launcher_ClearAll" Style="{StaticResource SnapwellActionButtonStyle}"
+                            Click="None_Click" />
+                    <Button l:Loc.Uid="Launcher_Reset" Style="{StaticResource SnapwellActionButtonStyle}"
+                            Click="Default_Click" />
                 </StackPanel>
-            </Border>
-        </StackPanel>
-    </ScrollViewer>
+                <TextBlock x:Name="Count" Margin="0,12,0,12" Style="{StaticResource SnapwellHintTextStyle}" />
+                <StackPanel x:Name="Groups" Spacing="14" />
+                <TextBlock l:Loc.Uid="Launcher_PreviewTitle" Style="{StaticResource SnapwellGroupTitleStyle}" />
+                <Border Style="{StaticResource SnapwellRowsBorderStyle}" Padding="16">
+                    <StackPanel Spacing="12">
+                        <TextBlock l:Loc.Uid="Launcher_PreviewTarget" Style="{StaticResource SnapwellHintTextStyle}" />
+                        <Grid x:Name="Preview" />
+                        <TextBlock l:Loc.Uid="Launcher_EmptyHint" x:Name="EmptyHint" TextWrapping="Wrap"
+                                   Style="{StaticResource SnapwellHintTextStyle}" />
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
 </Page>

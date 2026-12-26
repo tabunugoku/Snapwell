@@ -75,7 +75,7 @@ internal sealed unsafe class DCompLauncherWindow : ILauncherSurface, ILauncherSt
 
         _current = this;
         _graphics = new(_window);
-        _zOrderApi = new(_window);
+        _zOrderApi = new(_window, OverlayLayer.Interactive);
         _zOrder = new(_zOrderApi, generation, diagnostic);
     }
 

@@ -378,6 +378,18 @@
                         <TextBlock VerticalAlignment="Center" />
                     </StackPanel>
                 </controls:NavigationItem>
+                <controls:NavigationItem Tag="wheel" l:Loc.Uid="Nav_Wheel">
+                    <StackPanel Orientation="Horizontal" Spacing="10">
+                        <Grid>
+                            <Path Style="{StaticResource SnapwellNavIconPathStyle}"
+                                  Data="M13.5 9.2 A5.7 5.7 0 1 1 6.8 2.5 M8 6.2 A1.8 1.8 0 1 1 8 9.8 A1.8 1.8 0 1 1 8 6.2 Z" />
+                            <Path Style="{StaticResource SnapwellNavIconPathStyle}"
+                                  Stroke="{x:Null}" Fill="{ThemeResource SnapwellMutedBrush}"
+                                  Data="M9.3 2.2 A5.5 5.5 0 0 1 13.8 6.7 L10.6 6.7 A2.2 2.2 0 0 0 9.3 5.4 Z" />
+                        </Grid>
+                        <TextBlock VerticalAlignment="Center" />
+                    </StackPanel>
+                </controls:NavigationItem>
                 <controls:NavigationItem Tag="look" l:Loc.Uid="Nav_Look">
                     <StackPanel Orientation="Horizontal" Spacing="10">
                         <Path Style="{StaticResource SnapwellNavIconPathStyle}"

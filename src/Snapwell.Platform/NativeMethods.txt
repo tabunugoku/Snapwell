@@ -26,6 +26,8 @@ BeginDeferWindowPos
 DeferWindowPos
 EndDeferWindowPos
 ShowWindow
+PostMessage
+WM_CLOSE
 SystemParametersInfo
 SetWinEventHook
 UnhookWinEvent

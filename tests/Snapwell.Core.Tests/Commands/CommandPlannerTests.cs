@@ -73,7 +73,7 @@ public sealed class CommandPlannerTests
     public void ArrangeCommandsPreserveEnumerationValuesAndHaveDefaultBindings()
     {
         var hotkeys = DefaultHotkeys.Create();
-        Assert.Equal(28, hotkeys.Count);
+        Assert.Equal(29, hotkeys.Count);
         Assert.Equal(new KeyChordSpec(ChordModifiers.Control | ChordModifiers.Alt, 0x41),
             hotkeys[WindowCommand.ArrangeGrid]);
         Assert.True(hotkeys.ContainsKey(WindowCommand.ArrangeColumns));
@@ -91,7 +91,7 @@ public sealed class CommandPlannerTests
     public void EveryPlacementPreservesFixedSize()
     {
         foreach (var command in Enum.GetValues<WindowCommand>().Where(c =>
-            c is not (WindowCommand.ToggleEnabled or WindowCommand.OpenLauncher or
+            c is not (WindowCommand.ToggleEnabled or WindowCommand.OpenLauncher or WindowCommand.OpenWheel or
                 WindowCommand.ArrangeAllMonitors or WindowCommand.ArrangeGrid or
                 WindowCommand.ArrangeColumns or WindowCommand.ArrangeRows or WindowCommand.ArrangeMainAndStack or
                 WindowCommand.SnapAdjacentLeft or WindowCommand.SnapAdjacentRight or

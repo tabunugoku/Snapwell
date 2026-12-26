@@ -1,20 +1,24 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
 using Snapwell.Core.Layout;
 using Snapwell.Core.Localization;
 using Snapwell.Core.Overlay;
+using Snapwell.Core.Settings;
+using Snapwell.Settings.Controls;
 using Windows.Foundation;
 
 namespace Snapwell.Settings.Pages;
 
-/// <summary>表示するプリセットとカタログ順のプレビューを編集する。</summary>
+/// <summary>表示するプリセットと、カタログ順のプレビューを編集する。</summary>
 public sealed partial class LauncherPage : Page
 {
     private readonly SettingsSession _session;
     private readonly Dictionary<string, CheckBox> _choices = [];
     private readonly Dictionary<string, Border> _borders = [];
     private readonly PresetWrapPanel _preview = new();
+    private readonly ActionPreviewPopup _popup;
     private bool _refreshing;
 
     /// <summary>既存の設定セッションへ変更を渡す。</summary>
@@ -22,6 +26,7 @@ public sealed partial class LauncherPage : Page
     {
         _session = session;
         InitializeComponent();
+        _popup = new(Root, () => _session.Current.ReduceMotion);
         Preview.Children.Add(_preview);
         IsEnabled = !session.IsReadOnly;
         foreach (var group in LauncherPreset.All.GroupBy(preset => preset.Group))
@@ -50,6 +55,7 @@ public sealed partial class LauncherPage : Page
                 _choices.Add(preset.Id, choice);
                 var border = new Border { Child = choice, Style = (Style)Resources["PresetOptionBorder"] };
                 _borders.Add(preset.Id, border);
+                _popup.Attach(border, () => Scene(preset));
                 options.Children.Add(border);
             }
 
@@ -95,6 +101,18 @@ public sealed partial class LauncherPage : Page
         return content;
     }
 
+    // サイズ維持は大きさを変えずに中央へ、ほかはプリセットの割合の位置へ動かす。
+    private static PreviewScene Scene(LauncherPreset preset)
+    {
+        var from = preset.KeepSize || preset.Id == "center" ? PreviewScene.Small : PreviewScene.Home;
+        var to = preset.KeepSize
+            ? PreviewScene.Middle
+            : new Rect(preset.X0, preset.Y0, preset.X1 - preset.X0, preset.Y1 - preset.Y0);
+        return new(preset.Name, [new(from, to, true)]);
+    }
+
+    private void Scroll_ViewChanging(object? sender, ScrollViewerViewChangingEventArgs e) => _popup.Cancel();
+
     private void Refresh(bool updateChoices = true)
     {
         _refreshing = true;
@@ -114,15 +132,22 @@ public sealed partial class LauncherPage : Page
             _preview.Children.Clear();
             foreach (var preset in LauncherPreset.All.Where(preset => ids.Contains(preset.Id)))
             {
-                _preview.Children.Add(new Button
+                // 無効のボタンはポインターの通知を出さないため、外側の枠でホバーを受ける。
+                var cell = new Border
                 {
-                    Content = ContentFor(preset),
-                    Style = (Style)Application.Current.Resources["SnapwellButtonStyle"],
-                    Padding = new(8, 4, 8, 4),
-                    FontSize = 12,
+                    Child = new Button
+                    {
+                        Content = ContentFor(preset),
+                        Style = (Style)Application.Current.Resources["SnapwellButtonStyle"],
+                        Padding = new(8, 4, 8, 4),
+                        FontSize = 12,
+                        IsEnabled = preset.KeepSize || preset.RangeFor(GridPlan.EightByEight) is not null,
+                    },
+                    Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
                     Margin = new(0, 0, 6, 6),
-                    IsEnabled = preset.KeepSize || preset.RangeFor(GridPlan.EightByEight) is not null,
-                });
+                };
+                _popup.Attach(cell, () => Scene(preset));
+                _preview.Children.Add(cell);
             }
 
             EmptyHint.Visibility = ids.Length == 0 ? Visibility.Visible : Visibility.Collapsed;

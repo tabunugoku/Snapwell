@@ -106,6 +106,19 @@ internal static class SettingsSchema
             }
         }
 
+        if (sourceVersion < 14)
+        {
+            normalized.WheelMouseTrigger = WheelMouseTrigger.Alt;
+            normalized.WheelInnerSlots = [.. Snapwell.Core.Wheel.WheelLayout.DefaultInnerSlots];
+            normalized.WheelOuterSlots = [.. Snapwell.Core.Wheel.WheelLayout.DefaultOuterSlots];
+            // 版 11 と同じく、別の操作に割り当て済みのキーは奪わない。
+            var chord = DefaultHotkeys.Create()[WindowCommand.OpenWheel];
+            if (!normalized.Hotkeys.ContainsKey(WindowCommand.OpenWheel) && !normalized.Hotkeys.ContainsValue(chord))
+            {
+                normalized.Hotkeys.Add(WindowCommand.OpenWheel, chord);
+            }
+        }
+
         // 版 6 の追加分は初期化子で補う。版 5 以前の既存値には触れない。
         return normalized;
     }

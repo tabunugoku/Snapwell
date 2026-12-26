@@ -202,6 +202,7 @@ public sealed partial class MainWindow : Window
             "os" => new OsPage(),
             "backup" => new BackupPage(_session, WinRT.Interop.WindowNative.GetWindowHandle(this)),
             "launcher" => new LauncherPage(_session),
+            "wheel" => new WheelPage(_session),
             "look" => new LookPage(_session),
             _ => new GridPage(_session),
         };
