@@ -44,15 +44,43 @@ internal sealed unsafe class Win32OverlayZOrderApi : IOverlayZOrderApi, IDisposa
         }
     }
 
+    public bool HasInteractiveBelow
+    {
+        get
+        {
+            if (_layer != OverlayLayer.Preview)
+            {
+                return false;
+            }
+
+            // 上方向の探索と同じく最大 64 件。条件は TryRaise の差し込み先と揃え、直せない逆転を数えない。
+            var below = PInvoke.GetWindow(_window, GET_WINDOW_CMD.GW_HWNDNEXT);
+            for (var count = 0; !below.IsNull && count < 64; count++)
+            {
+                if (_overlays.TryGetValue((nint)below.Value, out var layer) && layer == OverlayLayer.Interactive &&
+                    IsShownTopmost((nint)below.Value))
+                {
+                    return true;
+                }
+
+                below = PInvoke.GetWindow(below, GET_WINDOW_CMD.GW_HWNDNEXT);
+            }
+
+            return false;
+        }
+    }
+
     /// <summary>移動・サイズ変更・活性化をせず、TOPMOST の帯で階層に合う位置へ戻す。</summary>
-    public bool TryRaise() => OverlayLayering.Raise(_layer, _overlays,
-        window => PInvoke.IsWindowVisible(new HWND((void*)window)) && HasTopmostStyle(new HWND((void*)window)),
+    public bool TryRaise() => OverlayLayering.Raise(_layer, _overlays, IsShownTopmost,
         // TOPMOST の窓の直下へ入れた Preview が TOPMOST のまま残ることは実機未確認。
         after => PInvoke.SetWindowPos(_window, new HWND((void*)after), 0, 0, 0, 0, SET_WINDOW_POS_FLAGS.SWP_NOMOVE |
             SET_WINDOW_POS_FLAGS.SWP_NOSIZE | SET_WINDOW_POS_FLAGS.SWP_NOACTIVATE));
 
     /// <summary>破棄前に登録を外し、再利用された HWND を自分の窓と誤認しない。</summary>
     public void Dispose() => _overlays.TryRemove((nint)_window.Value, out _);
+
+    private static bool IsShownTopmost(nint window) =>
+        PInvoke.IsWindowVisible(new HWND((void*)window)) && HasTopmostStyle(new HWND((void*)window));
 
     private static bool HasTopmostStyle(HWND window) =>
         (PInvoke.GetWindowLong(window, WINDOW_LONG_PTR_INDEX.GWL_EXSTYLE) &

@@ -176,14 +176,15 @@ internal sealed unsafe class DCompWheelWindow : IWheelSurface
         var bounds = WheelArt.Bounds(scene);
         // 描いてから置いて見せる。古い絵が新しい位置に見えないようにする。
         Render();
-        var flags = SET_WINDOW_POS_FLAGS.SWP_NOZORDER | SET_WINDOW_POS_FLAGS.SWP_NOACTIVATE |
-            SET_WINDOW_POS_FLAGS.SWP_SHOWWINDOW;
+        var flags = SET_WINDOW_POS_FLAGS.SWP_NOACTIVATE | SET_WINDOW_POS_FLAGS.SWP_SHOWWINDOW;
         if (_placed == bounds)
         {
             flags |= SET_WINDOW_POS_FLAGS.SWP_NOMOVE | SET_WINDOW_POS_FLAGS.SWP_NOSIZE;
         }
 
-        if (!PInvoke.SetWindowPos(_window, default, bounds.X, bounds.Y, bounds.Width, bounds.Height, flags))
+        // 同時に出る区画プレビューより前に出すため、表示のたびに TOPMOST の先頭を指定する。
+        var topmost = new HWND((void*)OverlayLayering.Topmost);
+        if (!PInvoke.SetWindowPos(_window, topmost, bounds.X, bounds.Y, bounds.Width, bounds.Height, flags))
         {
             throw new Win32Exception(Marshal.GetLastWin32Error(), "オーバーレイを更新できない。");
         }

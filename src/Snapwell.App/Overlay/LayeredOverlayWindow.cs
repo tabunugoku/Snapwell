@@ -174,8 +174,9 @@ internal sealed unsafe class LayeredOverlayWindow : IOverlaySurface, IOverlayLoo
             }
 
             // 表示の開始時だけ必ず昇格し、以降は Z オーダーの脱落を確認してから戻す。
-            _zOrder.Show();
+            // SW_SHOWNA は非表示からの表示で先頭へ持ち上げることがあるので、見せた後に重なりを決める (実機未確認)。
             PInvoke.ShowWindow(_window, SHOW_WINDOW_CMD.SW_SHOWNA);
+            _zOrder.Show();
         }
         finally
         {

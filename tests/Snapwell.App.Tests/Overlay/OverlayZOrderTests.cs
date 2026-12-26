@@ -145,6 +145,60 @@ public sealed class OverlayZOrderTests
         Assert.Single(lines);
     }
 
+    /// <summary>表示中の Preview の下に Interactive がいる逆転は、上に窓が無くても下げ直して一度だけ記録する。</summary>
+    [Fact]
+    public void InvertedPreviewIsLoweredAgain()
+    {
+        var api = new FakeApi();
+        var lines = new List<string>();
+        var order = Create(api, lines);
+        order.Show();
+        api.HasInteractiveBelow = true;
+        order.Show();
+        order.Show();
+
+        Assert.Equal(2, api.Raises);
+        Assert.Contains("state=zorder-inverted", Assert.Single(lines));
+    }
+
+    /// <summary>初回の配置と競合して Interactive が下に回った場合は、その場で一度だけ置き直す。</summary>
+    [Fact]
+    public void InversionFoundAfterFirstRaiseIsRepositionedOnce()
+    {
+        var lines = new List<string>();
+        var api = new FakeApi { InvertedByNextRaise = true };
+        var order = Create(api, lines);
+
+        order.Show();
+
+        Assert.Equal(2, api.Raises);
+        Assert.False(api.HasInteractiveBelow);
+        Assert.Empty(lines);
+    }
+
+    /// <summary>ほかの理由の再試行待ちの間でも逆転は直し、直せない逆転は待ってから試し直す。</summary>
+    [Fact]
+    public void InversionBypassesCooldownUntilItStaysUnresolved()
+    {
+        var now = 0L;
+        var lines = new List<string>();
+        var api = new FakeApi { StickyAbove = true };
+        var order = Create(api, lines, () => now);
+        order.Show();
+        api.HasWindowAbove = true;
+        order.Show();
+
+        api.HasInteractiveBelow = true;
+        api.StickyInversion = true;
+        order.Show();
+        order.Show();
+        Assert.Equal(3, api.Raises);
+
+        now = 1000;
+        order.Show();
+        Assert.Equal(4, api.Raises);
+    }
+
     /// <summary>Preview は表示中の Interactive の直下、無ければ TOPMOST の先頭へ置く。</summary>
     [Theory]
     [InlineData(true, 20)]
@@ -238,6 +292,11 @@ public sealed class OverlayZOrderTests
 
         public bool HasWindowAbove { get; set; }
 
+        public bool HasInteractiveBelow { get; set; }
+
+        internal bool StickyInversion { get; set; }
+        internal bool InvertedByNextRaise { get; set; }
+
         public bool TryRaise()
         {
             Raises++;
@@ -253,6 +312,8 @@ public sealed class OverlayZOrderTests
 
             _isTopmost = true;
             HasWindowAbove = StickyAbove;
+            HasInteractiveBelow = StickyInversion || InvertedByNextRaise;
+            InvertedByNextRaise = false;
             return true;
         }
     }
