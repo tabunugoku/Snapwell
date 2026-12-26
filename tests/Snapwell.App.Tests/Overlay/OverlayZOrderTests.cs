@@ -145,6 +145,73 @@ public sealed class OverlayZOrderTests
         Assert.Single(lines);
     }
 
+    /// <summary>Preview は表示中の Interactive の直下、無ければ TOPMOST の先頭へ置く。</summary>
+    [Theory]
+    [InlineData(true, 20)]
+    [InlineData(false, -1)]
+    public void PreviewIsPlacedBelowShownInteractive(bool shown, int expected)
+    {
+        KeyValuePair<nint, OverlayLayer>[] overlays =
+            [new(10, OverlayLayer.Preview), new(20, OverlayLayer.Interactive)];
+        var placed = new List<nint>();
+
+        Assert.True(OverlayLayering.Raise(OverlayLayer.Preview, overlays, _ => shown, after =>
+        {
+            placed.Add(after);
+            return true;
+        }));
+
+        Assert.Equal((nint)expected, Assert.Single(placed));
+    }
+
+    /// <summary>直下への配置が失敗したら、TOPMOST の先頭へ戻す。</summary>
+    [Fact]
+    public void PreviewFallsBackToTopmostWhenInsertFails()
+    {
+        KeyValuePair<nint, OverlayLayer>[] overlays = [new(20, OverlayLayer.Interactive)];
+        var placed = new List<nint>();
+
+        Assert.True(OverlayLayering.Raise(OverlayLayer.Preview, overlays, _ => true, after =>
+        {
+            placed.Add(after);
+            return after == OverlayLayering.Topmost;
+        }));
+
+        Assert.Equal([20, OverlayLayering.Topmost], placed);
+    }
+
+    /// <summary>Interactive は他のオーバーレイがあっても TOPMOST の先頭へ置く。</summary>
+    [Fact]
+    public void InteractiveAlwaysRaisesToTopmost()
+    {
+        KeyValuePair<nint, OverlayLayer>[] overlays = [new(20, OverlayLayer.Interactive)];
+        var placed = new List<nint>();
+
+        OverlayLayering.Raise(OverlayLayer.Interactive, overlays, _ => true, after =>
+        {
+            placed.Add(after);
+            return true;
+        });
+
+        Assert.Equal(OverlayLayering.Topmost, Assert.Single(placed));
+    }
+
+    /// <summary>自分の窓は Interactive の上の Preview だけが遮蔽物で、非表示の窓は数えない。</summary>
+    [Theory]
+    [InlineData("Interactive", "Preview", true, true)]
+    [InlineData("Interactive", "Interactive", true, false)]
+    [InlineData("Preview", "Interactive", true, false)]
+    [InlineData("Preview", "Preview", true, false)]
+    [InlineData("Interactive", null, true, true)]
+    [InlineData("Preview", null, true, true)]
+    [InlineData("Interactive", "Preview", false, false)]
+    [InlineData("Preview", null, false, false)]
+    public void ObstructionFollowsLayers(string self, string? above, bool visible, bool expected)
+    {
+        OverlayLayer? layer = above is null ? null : Enum.Parse<OverlayLayer>(above);
+        Assert.Equal(expected, OverlayLayering.Obstructs(Enum.Parse<OverlayLayer>(self), layer, visible));
+    }
+
     private static OverlayZOrder Create(FakeApi api, List<string> lines, Func<long>? milliseconds = null) =>
         new(api, 42, (generation, state, exception) =>
             lines.Add(LauncherLog.Format(DateTimeOffset.UnixEpoch, generation, state, exception)), milliseconds);

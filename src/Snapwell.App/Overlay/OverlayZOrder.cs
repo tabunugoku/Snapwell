@@ -8,6 +8,44 @@ internal interface IOverlayZOrderApi
     bool TryRaise();
 }
 
+/// <summary>自分のオーバーレイの重なりの階層。Interactive は常に Preview より前面に置く。</summary>
+internal enum OverlayLayer
+{
+    Preview,
+    Interactive,
+}
+
+/// <summary>階層どうしの遮蔽と配置の判定。Win32 に触れない。</summary>
+internal static class OverlayLayering
+{
+    /// <summary><c>HWND_TOPMOST</c> と同じ値。</summary>
+    internal const nint Topmost = -1;
+
+    /// <summary>上にある窓を遮蔽物とするか。<paramref name="above"/> が null なら自分のオーバーレイではない。</summary>
+    internal static bool Obstructs(OverlayLayer self, OverlayLayer? above, bool visible) =>
+        visible && (above is null || (self == OverlayLayer.Interactive && above == OverlayLayer.Preview));
+
+    /// <summary>Preview は表示中で最前面の Interactive の直下、それ以外は TOPMOST の先頭へ置く。</summary>
+    internal static bool Raise(OverlayLayer self, IEnumerable<KeyValuePair<nint, OverlayLayer>> overlays,
+        Func<nint, bool> isShownTopmost, Func<nint, bool> insertAfter)
+    {
+        if (self == OverlayLayer.Preview)
+        {
+            foreach (var (window, layer) in overlays)
+            {
+                if (layer == OverlayLayer.Interactive && isShownTopmost(window))
+                {
+                    // Interactive が複数なら最初の一つでよい。下に残った側は自分で先頭へ戻る。
+                    // 直下に置けなければ (同時の破棄など) 先頭へ戻す。
+                    return insertAfter(window) || insertAfter(Topmost);
+                }
+            }
+        }
+
+        return insertAfter(Topmost);
+    }
+}
+
 /// <summary>表示開始時は必ず、更新時は脱落を検出した場合だけ最前面を付け直す。</summary>
 internal sealed class OverlayZOrder(IOverlayZOrderApi api, long generation,
     Action<long, string, Exception?> diagnostic, Func<long>? milliseconds = null)

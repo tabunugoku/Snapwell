@@ -116,6 +116,8 @@ internal sealed unsafe class DCompWheelWindow : IWheelSurface
     private readonly uint _threadId;
     private readonly HCURSOR _arrow;
     private readonly DCompWheelGraphics _graphics;
+    private readonly Win32OverlayZOrderApi _zOrderApi;
+    private readonly OverlayZOrder _zOrder;
     private readonly WheelAnimator _animator = new();
     private Exception? _callbackFailure;
     private HWND _window;
@@ -160,6 +162,8 @@ internal sealed unsafe class DCompWheelWindow : IWheelSurface
 
         _current = this;
         _graphics = new(_window);
+        _zOrderApi = new(_window, OverlayLayer.Interactive);
+        _zOrder = new(_zOrderApi, generation, diagnostic);
     }
 
     public event Action<OverlayPointer>? Pointer;
@@ -172,19 +176,21 @@ internal sealed unsafe class DCompWheelWindow : IWheelSurface
         var bounds = WheelArt.Bounds(scene);
         // 描いてから置いて見せる。古い絵が新しい位置に見えないようにする。
         Render();
-        // 区画プレビューも最前面なので、描くたびにホイールを上へ戻す (実機未確認)。
-        var flags = SET_WINDOW_POS_FLAGS.SWP_NOACTIVATE | SET_WINDOW_POS_FLAGS.SWP_SHOWWINDOW;
+        var flags = SET_WINDOW_POS_FLAGS.SWP_NOZORDER | SET_WINDOW_POS_FLAGS.SWP_NOACTIVATE |
+            SET_WINDOW_POS_FLAGS.SWP_SHOWWINDOW;
         if (_placed == bounds)
         {
             flags |= SET_WINDOW_POS_FLAGS.SWP_NOMOVE | SET_WINDOW_POS_FLAGS.SWP_NOSIZE;
         }
 
-        if (!PInvoke.SetWindowPos(_window, HWND.HWND_TOPMOST, bounds.X, bounds.Y, bounds.Width, bounds.Height, flags))
+        if (!PInvoke.SetWindowPos(_window, default, bounds.X, bounds.Y, bounds.Width, bounds.Height, flags))
         {
             throw new Win32Exception(Marshal.GetLastWin32Error(), "オーバーレイを更新できない。");
         }
 
         _placed = bounds;
+        // 見せた後に重なりを決め、同時に出る区画プレビューがホイールを見つけられるようにする。
+        _zOrder.Show();
     }
 
     /// <summary>隠すたびにデバイスまで手放し、常駐中のメモリーを増やさない。</summary>
@@ -194,6 +200,7 @@ internal sealed unsafe class DCompWheelWindow : IWheelSurface
         _animator.Reset();
         _tracking = false;
         PInvoke.ShowWindow(_window, SHOW_WINDOW_CMD.SW_HIDE);
+        _zOrder.Hide();
         _placed = default;
         _graphics.ReleaseDevices();
     }
@@ -296,6 +303,7 @@ internal sealed unsafe class DCompWheelWindow : IWheelSurface
         }
 
         Hide();
+        _zOrderApi.Dispose();
         PInvoke.DestroyWindow(_window);
         _window = default;
         _current = null;

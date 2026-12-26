@@ -82,7 +82,7 @@ internal sealed unsafe class LayeredOverlayWindow : IOverlaySurface, IOverlayLoo
             throw new Win32Exception(Marshal.GetLastWin32Error(), "オーバーレイを作れない。");
         }
 
-        _zOrderApi = new(_window);
+        _zOrderApi = new(_window, interactive ? OverlayLayer.Interactive : OverlayLayer.Preview);
         _zOrder = new(_zOrderApi, generation, diagnostic ?? LauncherLog.Write);
     }
 

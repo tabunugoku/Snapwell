@@ -61,7 +61,7 @@ internal sealed unsafe class DCompZonePreviewWindow : IZonePreviewSurface, IZone
         }
 
         _graphics = new(_window);
-        _zOrderApi = new(_window);
+        _zOrderApi = new(_window, OverlayLayer.Preview);
         _zOrder = new(_zOrderApi, generation, diagnostic);
     }
 
