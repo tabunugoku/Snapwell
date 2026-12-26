@@ -15,4 +15,5 @@ public enum WindowCommand
     ArrangeAllMonitors,
     SnapAdjacentLeft, SnapAdjacentRight, SnapAdjacentUp, SnapAdjacentDown,
     CenterWindow, CenterWindowKeepSize,
+    OpenWheel,
 }

@@ -34,8 +34,8 @@ public sealed class SettingsCompatibilityTests : IDisposable
     [InlineData("{\"SchemaVersion\":1,\"Hotkeys\":{}}", true, 12)]
     [InlineData("{\"SchemaVersion\":2,\"Hotkeys\":{}}", false, 11)]
     [InlineData("{\"SchemaVersion\":1,\"Hotkeys\":{\"LeftHalf\":{\"Modifiers\":\"Control, Alt\",\"VirtualKey\":32}}}", false, 12)]
-    [InlineData("{\"SchemaVersion\":1,\"Hotkeys\":null}", true, 28)]
-    [InlineData("{\"SchemaVersion\":2,\"Hotkeys\":null}", true, 28)]
+    [InlineData("{\"SchemaVersion\":1,\"Hotkeys\":null}", true, 29)]
+    [InlineData("{\"SchemaVersion\":2,\"Hotkeys\":null}", true, 29)]
     public void StoreAndImportMigrateOnlyOlderFilesWithoutCreatingConflicts(string json, bool launcher, int count)
     {
         File.WriteAllText(SettingsPath, json);

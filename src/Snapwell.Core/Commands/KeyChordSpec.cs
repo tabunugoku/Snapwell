@@ -42,6 +42,7 @@ public static class DefaultHotkeys
             [WindowCommand.PreviousMonitor] = new(plain, 0x21),
             [WindowCommand.ToggleEnabled] = new(plain, 0x13),
             [WindowCommand.OpenLauncher] = new(plain, 0x20),
+            [WindowCommand.OpenWheel] = new(plain, 0x45),
             [WindowCommand.ArrangeGrid] = new(plain, 0x41),
             [WindowCommand.ArrangeColumns] = new(shifted, 0x48),
             [WindowCommand.ArrangeRows] = new(shifted, 0x56),

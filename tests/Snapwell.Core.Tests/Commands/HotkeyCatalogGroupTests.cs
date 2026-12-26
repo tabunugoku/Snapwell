@@ -18,7 +18,7 @@ public sealed class HotkeyCatalogGroupTests
         WindowCommand.ArrangeMainAndStack, WindowCommand.ArrangeAllMonitors,
         WindowCommand.SnapAdjacentLeft, WindowCommand.SnapAdjacentRight, WindowCommand.SnapAdjacentUp,
         WindowCommand.SnapAdjacentDown,
-        WindowCommand.OpenLauncher, WindowCommand.ToggleEnabled,
+        WindowCommand.OpenLauncher, WindowCommand.OpenWheel, WindowCommand.ToggleEnabled,
     ];
 
     /// <summary>新しい 2 操作の ID は既存の末尾に足し、既存の値は変えない。</summary>

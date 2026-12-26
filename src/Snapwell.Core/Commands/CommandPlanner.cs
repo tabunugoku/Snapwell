@@ -14,7 +14,7 @@ public static class CommandPlanner
     {
         resize ??= new();
         if (monitors.Count == 0 ||
-            command is WindowCommand.ToggleEnabled or WindowCommand.OpenLauncher or
+            command is WindowCommand.ToggleEnabled or WindowCommand.OpenLauncher or WindowCommand.OpenWheel or
                 WindowCommand.ArrangeAllMonitors or WindowCommand.ArrangeGrid or
                 WindowCommand.ArrangeColumns or WindowCommand.ArrangeRows or WindowCommand.ArrangeMainAndStack or
                 WindowCommand.SnapAdjacentLeft or WindowCommand.SnapAdjacentRight or
@@ -89,16 +89,71 @@ public static class CommandPlanner
             return null;
         }
 
-        if (!canResize)
+        return canResize ? target : KeepSize(currentVisual, target, monitor.WorkArea);
+    }
+
+    /// <summary>作業領域に対する割合の矩形を返す。利用者の区画で表せない割合は 6 x 6 の区画で計算する。</summary>
+    public static PixelRect? PlanFraction(PixelRect currentVisual, bool canResize, IReadOnlyList<MonitorArea> monitors,
+        GridPlan plan, Spacing spacing, double x0, double x1, double y0, double y1)
+    {
+        if (monitors.Count == 0)
         {
-            var fits = currentVisual.Width <= target.Width && currentVisual.Height <= target.Height;
-            target = new(target.X + (fits ? (target.Width - currentVisual.Width) / 2 : 0),
-                target.Y + (fits ? (target.Height - currentVisual.Height) / 2 : 0),
-                currentVisual.Width, currentVisual.Height);
-            target = Contain(target, monitor.WorkArea);
+            return null;
         }
 
-        return target;
+        var monitor = SelectMonitor(currentVisual, monitors);
+        var physical = spacing.ToPhysical(monitor.Scale);
+        PixelRect? target;
+        try
+        {
+            // 6 x 6 は 1/3・1/2・2/3 のすべてを整数の区画で表せる。
+            target = new GridLayout(monitor.WorkArea, plan, physical).FromFractions(x0, x1, y0, y1) ??
+                new GridLayout(monitor.WorkArea, new(6, 6), physical).FromFractions(x0, x1, y0, y1);
+        }
+        catch (ArgumentException)
+        {
+            return null;
+        }
+
+        return target is not { } bounds || canResize ? target : KeepSize(currentVisual, bounds, monitor.WorkArea);
+    }
+
+    /// <summary>中心を保ち、四辺を 1 区画分ずつ広げる (負なら縮める)。サイズを変えられなければ null。</summary>
+    public static PixelRect? PlanUniformResize(PixelRect currentVisual, bool canResize,
+        IReadOnlyList<MonitorArea> monitors, GridPlan plan, Spacing spacing, int stepDelta)
+    {
+        if (!canResize || monitors.Count == 0)
+        {
+            return null;
+        }
+
+        var monitor = SelectMonitor(currentVisual, monitors);
+        var physical = spacing.ToPhysical(monitor.Scale);
+        var area = monitor.WorkArea;
+        var width = area.Width - 2 * physical.Edge;
+        var height = area.Height - 2 * physical.Edge;
+        // 区画の間隔 (区画 + すき間) を 1 段とし、1 区画より小さくしない。
+        var pitchX = (width + physical.Gap) / plan.Columns;
+        var pitchY = (height + physical.Gap) / plan.Rows;
+        if (pitchX <= physical.Gap || pitchY <= physical.Gap)
+        {
+            return null;
+        }
+
+        var newWidth = Math.Clamp(currentVisual.Width + 2 * stepDelta * pitchX, pitchX - physical.Gap, width);
+        var newHeight = Math.Clamp(currentVisual.Height + 2 * stepDelta * pitchY, pitchY - physical.Gap, height);
+        return Contain(new(currentVisual.X + (currentVisual.Width - newWidth) / 2,
+            currentVisual.Y + (currentVisual.Height - newHeight) / 2, newWidth, newHeight),
+            new(area.X + physical.Edge, area.Y + physical.Edge, width, height));
+    }
+
+    // サイズを変えられないウィンドウは、収まる場合だけ目標の中央に置き、作業領域内に収める。
+    private static PixelRect KeepSize(PixelRect current, PixelRect target, PixelRect workArea)
+    {
+        var fits = current.Width <= target.Width && current.Height <= target.Height;
+        return Contain(new(target.X + (fits ? (target.Width - current.Width) / 2 : 0),
+            target.Y + (fits ? (target.Height - current.Height) / 2 : 0),
+            current.Width, current.Height), workArea);
     }
 
     /// <summary>中心を含むモニター、なければ中心から作業領域までが最も近いものを返す。</summary>

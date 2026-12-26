@@ -108,6 +108,7 @@ public static class HotkeyCatalog
             WindowCommand.PreviousMonitor => UiText.Current.Get("Hotkey.Command.PreviousMonitor"),
             WindowCommand.ToggleEnabled => UiText.Current.Get("Hotkey.Command.ToggleEnabled"),
             WindowCommand.OpenLauncher => UiText.Current.Get("Hotkey.Command.OpenLauncher"),
+            WindowCommand.OpenWheel => UiText.Current.Get("Hotkey.Command.OpenWheel"),
             WindowCommand.ArrangeGrid => UiText.Current.Get("Hotkey.Command.ArrangeGrid"),
             WindowCommand.ArrangeColumns => UiText.Current.Get("Hotkey.Command.ArrangeColumns"),
             WindowCommand.ArrangeRows => UiText.Current.Get("Hotkey.Command.ArrangeRows"),
@@ -167,7 +168,7 @@ public static class HotkeyCatalog
         ],
         [WindowCommand.SnapAdjacentLeft, WindowCommand.SnapAdjacentRight, WindowCommand.SnapAdjacentUp,
             WindowCommand.SnapAdjacentDown],
-        [WindowCommand.OpenLauncher, WindowCommand.ToggleEnabled],
+        [WindowCommand.OpenLauncher, WindowCommand.OpenWheel, WindowCommand.ToggleEnabled],
     ];
 
     private static readonly Dictionary<WindowCommand, int> _orders = _groups
